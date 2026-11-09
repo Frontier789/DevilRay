@@ -241,7 +241,7 @@ namespace
 __global__ void callShadeDiffuseMaterial(
     PathVertexDataView vertex, WavefrontDataView wavefront, curandState *rand_states,
     std::span<const TriangleMeshView> objects, std::span<const Material> materials,
-    AliasTableView light_table, int *alive_count, ObjectsInfo info, RenderBuffersView output)
+    AliasTableView light_table, int *alive_count, RenderInfo info, RenderBuffersView output)
 {
     const int thread_idx = KERNEL_IDX(*alive_count);
     const int idx = wavefront.sort_index[thread_idx];
@@ -519,7 +519,7 @@ TEST(Kernels, ShadeSkipsDeadAndTransparentHits)
     DeviceBuffer<int> aliveCount = makeAliveCount(N);
 
     CudaRandom rng(N);
-    const ObjectsInfo info{.total_radiant_power = 1.0f};
+    const RenderInfo info{.total_radiant_power = 1.0f};
     shade<<<1, N>>>(paths.view(), wf.view(), rng.devicePtr(), scene.span(),
                     materials.deviceSpan(), lightTable.view(), aliveCount.devicePtr(),
                     info, out.view());
@@ -551,7 +551,7 @@ TEST(Kernels, ShadeDiffuseAccumulatesEmission)
     DeviceBuffer<int> aliveCount = makeAliveCount(N);
 
     CudaRandom rng(N);
-    const ObjectsInfo info{.total_radiant_power = 1.0f};
+    const RenderInfo info{.total_radiant_power = 1.0f};
     callShadeDiffuseMaterial<<<1, N>>>(paths.view(), wf.view(), rng.devicePtr(), scene.span(),
                                        materials.deviceSpan(), lightTable.view(),
                                        aliveCount.devicePtr(), info, out.view());

@@ -219,3 +219,11 @@ HD Vec3 uniformTriangleSample(const Vec3 &A, const Vec3 &B, const Vec3 &C, Rng &
 
     return A + (B-A) * u + (C-A)*v;
 }
+
+template<typename Rng>
+HD int uniformIndexSample(const int element_count, Rng &rng)
+{
+    int index = rng.rnd() * element_count;
+
+    return std::min(index, element_count-1);
+}

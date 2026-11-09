@@ -20,6 +20,13 @@ struct DiffuseMaterial : BaseMaterial
 {
     Vec4 emission;
     Vec4 diffuse_reflectance;
+
+    constexpr bool isEmissive() const 
+    {
+        return emission.x != 0 ||
+               emission.y != 0 ||
+               emission.z != 0;
+    }
 };
 
 using Material = std::variant<TransparentMaterial, DiffuseMaterial>;

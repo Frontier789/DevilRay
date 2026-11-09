@@ -189,7 +189,7 @@ void Renderer::calculateLightWeights()
     m_light_sampler = generateAliasTable(weights);
     m_light_sampler.entries.ensureDeviceAllocation();
 
-    m_scene.info.total_radiant_power = total_radiant_power;
+    m_scene.info.emitter_objects_total_radiant_power = total_radiant_power;
     std::cout << "Total radiant power: " << total_radiant_power << std::endl;
 
     for (const auto e : std::span{m_light_sampler.entries.hostPtr(), m_light_sampler.entries.size()})

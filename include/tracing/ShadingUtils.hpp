@@ -21,13 +21,18 @@ inline HD float computeNeePdf(
     const Vec3 &pos,
     const Vec3 &normal,
     const Material &material,
-    const ObjectsInfo &info)
+    const RenderInfo &info,
+    const float object_emissive_area)
 {
     const auto next_radiant_exitance = luminance(radiantExitance(material));
-    const auto pdf_nee_area = next_radiant_exitance / info.total_radiant_power;
-    const float nee_pdf = pdf_nee_area * areaToSolidAngle(prevPos, pos, normal);
+    const auto pdf_power_based = next_radiant_exitance * invOr0(info.emitter_objects_total_radiant_power);
 
-    return nee_pdf;
+    const auto pdf_uniform = invOr0(object_emissive_area * info.emitter_object_count);
+
+    const auto p_power_based = 1 - info.p_nee_choose_env_map - info.p_nee_choose_uniform;
+    const float p_uniform = info.p_nee_choose_uniform;
+
+    return (pdf_power_based * p_power_based + pdf_uniform * p_uniform) * areaToSolidAngle(prevPos, pos, normal);
 }
 
 inline HD Vec4 misWeightedEmission(
@@ -56,14 +61,37 @@ struct LightSample
 template<typename Rng>
 HD LightSample samplePointOnLights(
     std::span<const TriangleMeshView> objects,
+    std::span<const Material> materials,
     AliasTableView light_table,
+    const RenderInfo &info,
     Rng &rng)
 {
-    const auto [index, object_pdf] = sample(light_table, rng);
-    const auto &object = objects[index];
-    const auto mat = object.material;
+    const auto choose_uniform = info.emitter_object_count > 0 && info.p_nee_choose_uniform > 0 && rng.rnd() < info.p_nee_choose_uniform;
 
-    // printf("Rolled %d\n", index);
+    int object_index;
+    if (choose_uniform)
+    {
+        const auto idx = uniformIndexSample(info.emitter_object_count, rng);
+        object_index = info.emitter_objects[idx];
+    }
+    else
+    {
+        const auto obj = sample(light_table, rng);
+        object_index = obj.index;
+    }
+
+    const auto &object = objects[object_index];
+    const auto mat = object.material;
+    const auto &material = materials[mat];
+
+    const auto p_power_choose_this = object.surface_area * luminance(radiantExitance(material)) * invOr0(info.emitter_objects_total_radiant_power);
+    const auto p_uniform_choose_this = invOr0(info.emitter_object_count);
+
+    const auto object_pdf = 
+        p_uniform_choose_this * info.p_nee_choose_uniform + 
+        p_power_choose_this * (1 - info.p_nee_choose_uniform - info.p_nee_choose_env_map);
+
+    // printf("Chose light %d\n", index);
 
     const auto [i, triangle_pdf] = sample(object.triangle_sampler, rng);
 

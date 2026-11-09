@@ -231,7 +231,7 @@ inline HD void shadeDiffuseMaterial(
     std::span<const TriangleMeshView> objects,
     std::span<const Material> materials,
     AliasTableView light_table,
-    ObjectsInfo info,
+    RenderInfo info,
     RenderBuffersView output
 )
 {
@@ -249,7 +249,8 @@ inline HD void shadeDiffuseMaterial(
     const auto pos = ray.p + ray.v * vertex.t[idx];
     const auto n = surfaceNormal(object, ids.triangleID, ray.v, pos);
 
-    const auto nee_pdf = computeNeePdf(prevPos, pos, n, material, info);
+    const auto emissive_area = diffuse_material->isEmissive() ? object.surface_area : 0.f;
+    const auto nee_pdf = computeNeePdf(prevPos, pos, n, material, info, emissive_area);
     Vec4 color = misWeightedEmission(
         diffuse_material->emission, vertex.throughput[idx],
         vertex.prevSpecular[idx], MisPdfs{
@@ -258,7 +259,7 @@ inline HD void shadeDiffuseMaterial(
         }
     );
 
-    LightSample light_sample = samplePointOnLights(objects, light_table, rng);
+    LightSample light_sample = samplePointOnLights(objects, materials, light_table, info, rng);
     const auto *light_material = std::get_if<DiffuseMaterial>(&materials[light_sample.mat]);
 
     const auto nee_pdf_bsdf = cosineWeightedHemispherePdf(pos, light_sample.p, n);
@@ -282,7 +283,7 @@ __global__ void shade(
     std::span<const Material> materials,
     AliasTableView light_table,
     int *alive_count,
-    ObjectsInfo info,
+    RenderInfo info,
     RenderBuffersView output
 )
 {

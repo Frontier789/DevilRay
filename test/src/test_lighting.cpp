@@ -74,7 +74,7 @@ TEST(ComputeNeePdfTest, EmitterPowerShareTimesSolidAngleConversion)
     const Vec3 vertexPos{0, 0, 0};
     const Vec3 emitterPos{0, 0, distance_to_emitter};
     const Vec3 emitterNormalFacingVertex{0, 0, -1};
-    const ObjectsInfo info{.total_radiant_power = total_radiant_power};
+    const RenderInfo info{.total_radiant_power = total_radiant_power};
 
     const float nee_pdf = computeNeePdf(vertexPos, emitterPos, emitterNormalFacingVertex, emitter, info);
 

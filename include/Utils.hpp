@@ -362,3 +362,8 @@ inline constexpr SphericalAngles directionToSphericalAngles(const Vec3 &directio
 
     return SphericalAngles{.azimuth = azimuth, .elevation = elevation};
 }
+
+inline constexpr float invOr0(const float value)
+{
+    return value ? 1.f / value : 0.f;
+}
