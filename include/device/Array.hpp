@@ -50,6 +50,13 @@ struct DeviceArray
         return array;
     }
 
+    static DeviceArray fromHost(std::span<const T> values)
+    {
+        auto array = uninitialized(static_cast<int>(values.size()));
+        std::copy(values.begin(), values.end(), array.m_host.begin());
+        return array;
+    }
+
     void reset() {
         std::fill(m_host.begin(), m_host.end(), m_initialValue);
         updateDeviceData();

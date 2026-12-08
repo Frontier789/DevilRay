@@ -5,12 +5,14 @@
 #include "Image.hpp"
 #include "ImageMetadata.hpp"
 #include "Utils.hpp"
+#include "device/Array.hpp"
 #include "device/Binning.hpp"
 #include "device/Buffer.hpp"
 #include "device/DevUtils.hpp"
 #include "tracing/Camera.hpp"
 #include "tracing/DistributionSamplers.hpp"
 #include "tracing/LightSampling.hpp"
+#include "tracing/Material.hpp"
 #include "tracing/OutputOptions.hpp"
 #include "tracing/Path.hpp"
 #include "tracing/PixelSampling.hpp"
@@ -25,8 +27,15 @@
 #include <numeric>
 #include <stdexcept>
 #include <utility>
+#include <variant>
 #include <vector>
 
+
+namespace
+{
+    constexpr float NEE_CHOOSE_ENV_MAP_PROBABILITY = 0.0f;
+    constexpr float NEE_CHOOSE_UNIFORM_PROBABILITY = 0.25f;
+}
 
 Buffers::Buffers(Size2i resolution)
     : color(resolution.area(), Vec4{0,0,0,0})
@@ -166,6 +175,7 @@ void Renderer::calculateLightWeights()
     std::vector<float> weights(N, 0);
 
     float total_radiant_power = 0.0f;
+    std::vector<int> emitter_indices;
 
     for (size_t i=0;i<N;++i)
     {
@@ -176,6 +186,10 @@ void Renderer::calculateLightWeights()
 
         weights[i] = A*luminance(M);
         total_radiant_power += weights[i];
+
+        const auto *diffuse = std::get_if<DiffuseMaterial>(&materials[matIndex]);
+        if (diffuse && diffuse->isEmissive())
+            emitter_indices.push_back(static_cast<int>(i));
     }
 
     std::cout << "Generating AliasTable from weights:\n";
@@ -189,8 +203,16 @@ void Renderer::calculateLightWeights()
     m_light_sampler = generateAliasTable(weights);
     m_light_sampler.entries.ensureDeviceAllocation();
 
-    m_scene.info.emitter_objects_total_radiant_power = total_radiant_power;
+    const auto emitter_count = static_cast<int>(emitter_indices.size());
+    auto &info = m_scene.info;
+    info.emitter_objects_total_radiant_power = total_radiant_power;
+    info.p_nee_choose_env_map = NEE_CHOOSE_ENV_MAP_PROBABILITY;
+    info.p_nee_choose_uniform = emitter_count > 0 ? NEE_CHOOSE_UNIFORM_PROBABILITY : 0.0f;
+    info.emitter_objects = DeviceArray<int>::fromHost(emitter_indices);
+    info.emitter_objects.ensureDeviceAllocation();
+
     std::cout << "Total radiant power: " << total_radiant_power << std::endl;
+    std::cout << "Emitter objects: " << emitter_count << std::endl;
 
     for (const auto e : std::span{m_light_sampler.entries.hostPtr(), m_light_sampler.entries.size()})
     {

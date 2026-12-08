@@ -21,7 +21,7 @@ inline HD float computeNeePdf(
     const Vec3 &pos,
     const Vec3 &normal,
     const Material &material,
-    const RenderInfo &info,
+    const RenderInfoView &info,
     const float object_emissive_area)
 {
     const auto next_radiant_exitance = luminance(radiantExitance(material));
@@ -63,10 +63,10 @@ HD LightSample samplePointOnLights(
     std::span<const TriangleMeshView> objects,
     std::span<const Material> materials,
     AliasTableView light_table,
-    const RenderInfo &info,
+    const RenderInfoView &info,
     Rng &rng)
 {
-    const auto choose_uniform = info.emitter_object_count > 0 && info.p_nee_choose_uniform > 0 && rng.rnd() < info.p_nee_choose_uniform;
+    const auto choose_uniform = info.emitter_object_count > 0 && rng.rnd() < info.p_nee_choose_uniform;
 
     int object_index;
     if (choose_uniform)

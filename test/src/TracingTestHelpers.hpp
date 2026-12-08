@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <random>
@@ -47,6 +48,24 @@ namespace test
         }
     };
 
+    inline std::vector<float> triangleAreasOf(const Mesh &mesh)
+    {
+        std::vector<float> areas;
+        for (const auto &tri : mesh.triangles)
+        {
+            areas.push_back(triangleArea(
+                mesh.points[tri.a.pi], mesh.points[tri.b.pi], mesh.points[tri.c.pi]));
+        }
+        return areas;
+    }
+
+    inline float totalTriangleArea(const Mesh &mesh)
+    {
+        float total = 0.0f;
+        for (const float area : triangleAreasOf(mesh)) total += area;
+        return total;
+    }
+
     // Owns a mesh and its acceleration structure, and exposes a TriangleMeshView whose
     // pointers reference host memory so the intersection code runs on the CPU.
     struct HostObject
@@ -67,23 +86,15 @@ namespace test
             object.model_to_world = transform;
             object.material = material;
             object.triangle_sampler = triangle_sampler.hostView();
-            object.surface_area = 0;
-            object.base_surface_area = 0;
+            // Same world-area rule as TriangleMeshView::setScale; the light-sampling pdfs read it.
+            const auto &s = transform.s;
+            const float volume = s.x * s.y * s.z;
+            object.base_surface_area = totalTriangleArea(mesh);
+            object.surface_area = object.base_surface_area * std::cbrt(volume * volume);
             object.bbh = bbh.hostView();
             return object;
         }
     };
-
-    inline std::vector<float> triangleAreasOf(const Mesh &mesh)
-    {
-        std::vector<float> areas;
-        for (const auto &tri : mesh.triangles)
-        {
-            areas.push_back(triangleArea(
-                mesh.points[tri.a.pi], mesh.points[tri.b.pi], mesh.points[tri.c.pi]));
-        }
-        return areas;
-    }
 
     // generateSimpleBBH reorders mesh.triangles, so the area-weighted sampler is
     // built afterwards to stay consistent with the post-sort triangle layout.

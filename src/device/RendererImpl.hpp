@@ -55,6 +55,7 @@ void Renderer::scheduleDeviceRender()
     const auto objects = m_scene.objects.deviceSpan();
     const auto materials = m_scene.materials.deviceSpan();
     const auto light_table = m_light_sampler.view();
+    const auto render_info = m_scene.info.view();
     auto environment_map = m_scene.environment_map ? std::optional{m_scene.environment_map->view()} : std::nullopt;
     if (environment_map) environment_map->intensity_multiplier *= localEnvironmentMapIntensityScale;
 
@@ -88,7 +89,7 @@ void Renderer::scheduleDeviceRender()
         for (int depth = 0; depth < Buffers::maxPathLength; ++depth)
         {
             extendPaths<<<gridSize, blockSize>>>(wavefront, vertex, objects, num_selected, casts, depth);
-            shade<<<gridSize, blockSize>>>(vertex, wavefront, rand, objects, materials, light_table, num_selected, m_scene.info, output);
+            shade<<<gridSize, blockSize>>>(vertex, wavefront, rand, objects, materials, light_table, num_selected, render_info, output);
             
             if (environment_map.has_value()) {
                 shadeEnvironment<<<gridSize, blockSize>>>(vertex, wavefront, rand, *environment_map, num_selected, output);

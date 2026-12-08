@@ -231,7 +231,7 @@ inline HD void shadeDiffuseMaterial(
     std::span<const TriangleMeshView> objects,
     std::span<const Material> materials,
     AliasTableView light_table,
-    RenderInfo info,
+    RenderInfoView info,
     RenderBuffersView output
 )
 {
@@ -283,7 +283,7 @@ __global__ void shade(
     std::span<const Material> materials,
     AliasTableView light_table,
     int *alive_count,
-    RenderInfo info,
+    RenderInfoView info,
     RenderBuffersView output
 )
 {
