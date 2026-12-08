@@ -231,6 +231,8 @@ inline HD void shadeDiffuseMaterial(
     std::span<const TriangleMeshView> objects,
     std::span<const Material> materials,
     AliasTableView light_table,
+    EnvironmentMapView env_map,
+    AliasImageTableView env_map_sampler,
     RenderInfoView info,
     RenderBuffersView output
 )
@@ -282,6 +284,8 @@ __global__ void shade(
     std::span<const TriangleMeshView> objects,
     std::span<const Material> materials,
     AliasTableView light_table,
+    EnvironmentMapView env_map,
+    AliasImageTableView env_map_sampler,
     int *alive_count,
     RenderInfoView info,
     RenderBuffersView output
@@ -303,7 +307,8 @@ __global__ void shade(
             ids, material,
             idx, object, rng,
             objects, materials,
-            light_table, info, output
+            light_table, env_map, env_map_sampler,
+            info, output
         );
     }
     else if (const auto *transparent_material = std::get_if<TransparentMaterial>(&material)) {
@@ -317,6 +322,7 @@ __global__ void shadeEnvironment(
     curandState *rand_states,
     EnvironmentMapView env_map,
     int *alive_count,
+    RenderInfoView info,
     RenderBuffersView output
 )
 {

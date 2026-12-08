@@ -243,7 +243,8 @@ namespace
 __global__ void callShadeDiffuseMaterial(
     PathVertexDataView vertex, WavefrontDataView wavefront, curandState *rand_states,
     std::span<const TriangleMeshView> objects, std::span<const Material> materials,
-    AliasTableView light_table, int *alive_count, RenderInfoView info, RenderBuffersView output)
+    AliasTableView light_table, EnvironmentMapView env_map, AliasImageTableView env_map_sampler,
+    int *alive_count, RenderInfoView info, RenderBuffersView output)
 {
     const int thread_idx = KERNEL_IDX(*alive_count);
     const int idx = wavefront.sort_index[thread_idx];
@@ -255,7 +256,7 @@ __global__ void callShadeDiffuseMaterial(
     auto rng = CudaRng{rand_states + idx};
 
     shadeDiffuseMaterial(vertex, wavefront, ids, material, idx, object, rng,
-                         objects, materials, light_table, info, output);
+                         objects, materials, light_table, env_map, env_map_sampler, info, output);
 }
 
 // ==========================================================================
@@ -530,8 +531,8 @@ TEST(Kernels, ShadeSkipsDeadAndTransparentHits)
         .emitter_objects = nullptr,
     };
     shade<<<1, N>>>(paths.view(), wf.view(), rng.devicePtr(), scene.span(),
-                    materials.deviceSpan(), lightTable.view(), aliveCount.devicePtr(),
-                    info, out.view());
+                    materials.deviceSpan(), lightTable.view(), EnvironmentMapView{}, AliasImageTableView{},
+                    aliveCount.devicePtr(), info, out.view());
     syncDevice();
 
     const auto colors = out.colors.toHost();
@@ -570,6 +571,7 @@ TEST(Kernels, ShadeDiffuseAccumulatesEmission)
     };
     callShadeDiffuseMaterial<<<1, N>>>(paths.view(), wf.view(), rng.devicePtr(), scene.span(),
                                        materials.deviceSpan(), lightTable.view(),
+                                       EnvironmentMapView{}, AliasImageTableView{},
                                        aliveCount.devicePtr(), info, out.view());
     syncDevice();
 

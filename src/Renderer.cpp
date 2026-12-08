@@ -35,6 +35,7 @@ namespace
 {
     constexpr float NEE_CHOOSE_ENV_MAP_PROBABILITY = 0.0f;
     constexpr float NEE_CHOOSE_UNIFORM_PROBABILITY = 0.25f;
+    static_assert(NEE_CHOOSE_ENV_MAP_PROBABILITY + NEE_CHOOSE_UNIFORM_PROBABILITY <= 1.0f);
 }
 
 Buffers::Buffers(Size2i resolution)
@@ -195,16 +196,22 @@ void Renderer::calculateLightWeights()
     m_emitter_sampler = generateAliasTable(weights);
     m_emitter_sampler.ensureDeviceAllocation();
 
-    if (m_scene.environment_map.has_value()) {
-        m_env_map_sampler = generateAliasTable(m_scene.environment_map->hostView());
-        m_env_map_sampler.ensureDeviceAllocation();
-    }
+    m_env_map_sampler = m_scene.environment_map.has_value()
+        ? generateAliasTable(m_scene.environment_map->hostView())
+        : AliasImageTable::make_empty();
+    m_env_map_sampler.ensureDeviceAllocation();
 
     const auto emitter_count = static_cast<int>(emitter_indices.size());
+
+    const bool has_emitters = emitter_count > 0;
+    const bool has_environment_light = m_scene.environment_map.has_value() && !m_env_map_sampler.empty();
+
     auto &info = m_scene.info;
     info.emitter_objects_total_radiant_power = total_radiant_power;
-    info.p_nee_choose_env_map = NEE_CHOOSE_ENV_MAP_PROBABILITY;
-    info.p_nee_choose_uniform = emitter_count > 0 ? NEE_CHOOSE_UNIFORM_PROBABILITY : 0.0f;
+    info.p_nee_choose_env_map = !has_environment_light ? 0.0f
+                              : !has_emitters          ? 1.0f
+                              :                          NEE_CHOOSE_ENV_MAP_PROBABILITY;
+    info.p_nee_choose_uniform = has_emitters ? NEE_CHOOSE_UNIFORM_PROBABILITY : 0.0f;
     info.emitter_objects = DeviceArray<int>::fromHost(emitter_indices);
     info.emitter_objects.ensureDeviceAllocation();
 

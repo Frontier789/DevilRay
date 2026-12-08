@@ -56,8 +56,10 @@ void Renderer::scheduleDeviceRender()
     const auto materials = m_scene.materials.deviceSpan();
     const auto light_table = m_emitter_sampler.view();
     const auto render_info = m_scene.info.view();
-    auto environment_map = m_scene.environment_map ? std::optional{m_scene.environment_map->view()} : std::nullopt;
-    if (environment_map) environment_map->intensity_multiplier *= localEnvironmentMapIntensityScale;
+    const auto env_map_sampler = m_env_map_sampler.view();
+    auto environment_map = m_scene.environment_map ? m_scene.environment_map->view() : EnvironmentMapView{};
+
+    environment_map.intensity_multiplier *= localEnvironmentMapIntensityScale;
 
     const auto wavefront = m_wavefront.view();
     const auto vertex = m_pathVertices.view();
@@ -89,10 +91,11 @@ void Renderer::scheduleDeviceRender()
         for (int depth = 0; depth < Buffers::maxPathLength; ++depth)
         {
             extendPaths<<<gridSize, blockSize>>>(wavefront, vertex, objects, num_selected, casts, depth);
-            shade<<<gridSize, blockSize>>>(vertex, wavefront, rand, objects, materials, light_table, num_selected, render_info, output);
+            shade<<<gridSize, blockSize>>>(vertex, wavefront, rand, objects, materials, light_table,
+                                           environment_map, env_map_sampler, num_selected, render_info, output);
             
-            if (environment_map.has_value()) {
-                shadeEnvironment<<<gridSize, blockSize>>>(vertex, wavefront, rand, *environment_map, num_selected, output);
+            if (environment_map.total_intensity > 0.0f) {
+                shadeEnvironment<<<gridSize, blockSize>>>(vertex, wavefront, rand, environment_map, num_selected, render_info, output);
             }
             
             sampleBsdfDirection<<<gridSize, blockSize>>>(vertex, wavefront, rand, objects, materials, num_selected);
