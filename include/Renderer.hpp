@@ -36,7 +36,8 @@ class Renderer
     PixelSampling m_pixel_sampling;
     float m_environment_map_intensity_scale = 1.0f;
     Size2i m_resolution;
-    AliasTable m_light_sampler;
+    AliasTable m_emitter_sampler;
+    AliasImageTable m_env_map_sampler;
 
     std::vector<uint32_t> m_pixels;
     std::vector<uint32_t> m_displayPixels;

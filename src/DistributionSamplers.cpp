@@ -40,7 +40,6 @@ namespace
         std::priority_queue<AliasEntry, std::vector<AliasEntry>, decltype(underfullPrio)> underfull(underfullPrio);
 
 
-
         for (int i=0;i<importances.size();++i)
         {
             const float p = importances[i];
@@ -225,7 +224,6 @@ AliasImageTable generateAliasTable(const ImageView<const float> &image)
         row_sums[i] = normalized_importances.total;
     });
 
-    const auto h = s.height;
     const auto importances = std::span{row_sums};
 
     const auto normalized_importances = normalizeImportances(importances);
@@ -236,4 +234,22 @@ AliasImageTable generateAliasTable(const ImageView<const float> &image)
     buildAliasTable(normalized_importances.values, table.row_entries.hostPtr());
 
     return table;
+}
+
+AliasImageTable generateAliasTable(const EnvironmentMapView &env_map)
+{
+    const auto &image = env_map.panorama_image;
+    const auto s = image.size;
+    auto sphere_adjusted = Image<float>::create_uninitialized(s);
+
+    parallel_for(s.height, [&](int i)
+    {
+        const auto row_weight = envMapRowWeight(i, s.height);
+        for (int j=0;j<s.width;++j) {
+            const auto p = Vec2i{.x=j, .y=i};
+            sphere_adjusted[p] = luminance(image[p]) * row_weight;
+        }
+    });
+
+    return generateAliasTable(sphere_adjusted.hostView());
 }

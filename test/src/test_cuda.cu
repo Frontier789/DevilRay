@@ -162,7 +162,9 @@ namespace
 
     AliasTable makeUniformLightTable(int objectCount)
     {
-        return generateAliasTable(std::vector<float>(objectCount, 1.0f));
+        AliasTable table = generateAliasTable(std::vector<float>(objectCount, 1.0f));
+        table.ensureDeviceAllocation();
+        return table;
     }
 
     void syncDevice()
@@ -810,6 +812,7 @@ TEST(DeviceViews, AliasTableViewPointsAtUploadedEntries)
     AliasTable table = generateAliasTable(std::vector<float>{1.0f, 3.0f});
     const AliasEntry expectedFirst = table.entries.hostPtr()[0];
 
+    table.ensureDeviceAllocation();
     const AliasTableView view = table.view();
 
     EXPECT_EQ(view.entry_count, 2);
@@ -828,6 +831,7 @@ TEST(DeviceViews, AliasImageTableViewPointsAtUploadedEntries)
     auto luminance = Image1f::create(size, 1.0f);
     AliasImageTable table = generateAliasTable(luminance.hostView());
 
+    table.ensureDeviceAllocation();
     const AliasImageTableView view = table.view();
 
     EXPECT_EQ(view.image_size.width, size.width);

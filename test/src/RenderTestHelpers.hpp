@@ -131,10 +131,7 @@ namespace render_test
 
     inline void setEnvironment(Scene &scene, Image4f panorama, float intensity_multiplier = 1.0f)
     {
-        scene.environment_map = EnvironmentMap{
-            .intensity_multiplier = intensity_multiplier,
-            .panorama_image = std::move(panorama),
-        };
+        scene.environment_map = EnvironmentMap::from_image(std::move(panorama), intensity_multiplier);
     }
 
     inline void useDeterministicLinearOutput(Renderer &renderer)

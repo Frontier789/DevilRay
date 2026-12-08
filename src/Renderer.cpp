@@ -192,16 +192,13 @@ void Renderer::calculateLightWeights()
             emitter_indices.push_back(static_cast<int>(i));
     }
 
-    std::cout << "Generating AliasTable from weights:\n";
-    for (size_t i=0;i<N;++i)
-    {
-        weights[i] /= total_radiant_power;
+    m_emitter_sampler = generateAliasTable(weights);
+    m_emitter_sampler.ensureDeviceAllocation();
 
-        std::cout << "  Object #" << i << ": " << weights[i] << std::endl;
+    if (m_scene.environment_map.has_value()) {
+        m_env_map_sampler = generateAliasTable(m_scene.environment_map->hostView());
+        m_env_map_sampler.ensureDeviceAllocation();
     }
-
-    m_light_sampler = generateAliasTable(weights);
-    m_light_sampler.entries.ensureDeviceAllocation();
 
     const auto emitter_count = static_cast<int>(emitter_indices.size());
     auto &info = m_scene.info;
@@ -211,13 +208,13 @@ void Renderer::calculateLightWeights()
     info.emitter_objects = DeviceArray<int>::fromHost(emitter_indices);
     info.emitter_objects.ensureDeviceAllocation();
 
-    std::cout << "Total radiant power: " << total_radiant_power << std::endl;
-    std::cout << "Emitter objects: " << emitter_count << std::endl;
+    // std::cout << "Total radiant power: " << total_radiant_power << std::endl;
+    // std::cout << "Emitter objects: " << emitter_count << std::endl;
 
-    for (const auto e : std::span{m_light_sampler.entries.hostPtr(), m_light_sampler.entries.size()})
-    {
-        std::cout << "  A=" << e.A << ", B=" << e.B << " p_A=" << e.p_A << " pdf_A=" << e.pdf_A << " pdf_B=" << e.pdf_B << std::endl;
-    }
+    // for (const auto e : m_emitter_sampler.entries.hostSpan())
+    // {
+    //     std::cout << "  A=" << e.A << ", B=" << e.B << " p_A=" << e.p_A << " pdf_A=" << e.pdf_A << " pdf_B=" << e.pdf_B << std::endl;
+    // }
 }
 
 

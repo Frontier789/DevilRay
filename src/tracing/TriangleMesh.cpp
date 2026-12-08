@@ -86,6 +86,7 @@ TriangleMeshView TriangleMesh::view()
     points.ensureDeviceAllocation();
     normals.ensureDeviceAllocation();
     triangles.ensureDeviceAllocation();
+    triangle_sampler.ensureDeviceAllocation();
 
     const float surface_area = totalSurfaceArea(*this);
 

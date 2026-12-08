@@ -3,6 +3,7 @@
 #include "Image.hpp"
 #include "Utils.hpp"
 #include "device/Array.hpp"
+#include "tracing/EnvironmentMap.hpp"
 
 #include <cmath>
 #include <span>
@@ -65,10 +66,13 @@ struct AliasTable
 {
     DeviceArray<AliasEntry> entries;
 
-    AliasTableView view()
+    void ensureDeviceAllocation()
     {
         entries.ensureDeviceAllocation();
+    }
 
+    AliasTableView view() const
+    {
         return AliasTableView{
             .entries = entries.devicePtr(),
             .entry_count = static_cast<int>(entries.size()),
@@ -132,7 +136,7 @@ struct AliasImageTableView
     const AliasEntry *pixel_entries;
     const AliasEntry *row_entries;
 
-    Size2i image_size;
+    const Size2i image_size;
 };
 
 struct AliasImageTable
@@ -142,11 +146,14 @@ struct AliasImageTable
 
     Size2i image_size;
 
-    AliasImageTableView view()
+    void ensureDeviceAllocation()
     {
         pixel_entries.ensureDeviceAllocation();
         row_entries.ensureDeviceAllocation();
+    }
 
+    AliasImageTableView view() const
+    {
         return AliasImageTableView{
             .pixel_entries = pixel_entries.devicePtr(),
             .row_entries = row_entries.devicePtr(),
@@ -205,6 +212,7 @@ HD AliasImageSample sample(const AliasImageTableView &table, Rng &rng)
 }
 
 AliasImageTable generateAliasTable(const ImageView<const float> &image);
+AliasImageTable generateAliasTable(const EnvironmentMapView &env_map);
 
 template<typename Rng>
 HD Vec3 uniformTriangleSample(const Vec3 &A, const Vec3 &B, const Vec3 &C, Rng &rng)

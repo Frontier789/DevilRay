@@ -21,6 +21,9 @@ struct ImageView
 
     Size2i size;
 
+    T &operator[](Vec2i p) { return pixels[p.x + size.width * p.y]; }
+    const T &operator[](Vec2i p) const { return pixels[p.x + size.width * p.y]; }
+
     template<typename U>
         requires(std::is_same_v<U, const T> && !std::is_const_v<T>)
     operator ImageView<U>() const

@@ -54,7 +54,7 @@ void Renderer::scheduleDeviceRender()
 
     const auto objects = m_scene.objects.deviceSpan();
     const auto materials = m_scene.materials.deviceSpan();
-    const auto light_table = m_light_sampler.view();
+    const auto light_table = m_emitter_sampler.view();
     const auto render_info = m_scene.info.view();
     auto environment_map = m_scene.environment_map ? std::optional{m_scene.environment_map->view()} : std::nullopt;
     if (environment_map) environment_map->intensity_multiplier *= localEnvironmentMapIntensityScale;

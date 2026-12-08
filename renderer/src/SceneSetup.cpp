@@ -203,9 +203,7 @@ Scene createScene(Meshes &meshes)
     const std::string env_map_file = "images/meadow_2_4k.hdr";
     try {
         auto env = loadHDR(env_map_file);
-        scene.environment_map = EnvironmentMap{
-            .panorama_image = std::move(env)
-        };
+        scene.environment_map = EnvironmentMap::from_image(std::move(env));
     } catch (std::runtime_error e)
     {
         std::cout << "Failed to load " << env_map_file << ": " << e.what() << std::endl;
