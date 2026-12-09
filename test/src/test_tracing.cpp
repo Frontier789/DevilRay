@@ -83,32 +83,47 @@ TEST(BoxIntervalTest, NegativeDirectionStillOrdersInterval)
     EXPECT_FLOAT_EQ(negative.exit_time, 6);
 }
 
+TEST(BoxIntervalTest, ScalesByTheReciprocalDirection)
+{
+    const auto slow = findBoxInterval(-1, 1, -5, 1 / 0.5f);
+    EXPECT_FLOAT_EQ(slow.enter_time, 8);
+    EXPECT_FLOAT_EQ(slow.exit_time, 12);
+}
+
 // --- testBoxIntersection ---
+
+namespace
+{
+    std::optional<float> boxHit(const AABB &box, const Ray &ray)
+    {
+        return testBoxIntersection(box, ray, ray.v.inv());
+    }
+}
 
 TEST(BoxIntersectionTest, HitsFromOutside)
 {
-    const auto hit = testBoxIntersection(unitBox, Ray{.p = {0, 0, -5}, .v = {0, 0, 1}});
+    const auto hit = boxHit(unitBox, Ray{.p = {0, 0, -5}, .v = {0, 0, 1}});
     ASSERT_TRUE(hit.has_value());
     EXPECT_FLOAT_EQ(*hit, 4.0f);
 }
 
 TEST(BoxIntersectionTest, OriginInsideClampsToZero)
 {
-    const auto hit = testBoxIntersection(unitBox, Ray{.p = {0, 0, 0}, .v = {0, 0, 1}});
+    const auto hit = boxHit(unitBox, Ray{.p = {0, 0, 0}, .v = {0, 0, 1}});
     ASSERT_TRUE(hit.has_value());
     EXPECT_FLOAT_EQ(*hit, 0.0f);
 }
 
 TEST(BoxIntersectionTest, BoxBehindOriginMisses)
 {
-    const auto hit = testBoxIntersection(unitBox, Ray{.p = {0, 0, 5}, .v = {0, 0, 1}});
+    const auto hit = boxHit(unitBox, Ray{.p = {0, 0, 5}, .v = {0, 0, 1}});
     EXPECT_FALSE(hit.has_value());
 }
 
 TEST(BoxIntersectionTest, AxisAlignedRayInsideSlabHits)
 {
     // v.x = v.y = 0, but the origin lies within the X and Y slabs.
-    const auto hit = testBoxIntersection(unitBox, Ray{.p = {0.5f, -0.5f, -5}, .v = {0, 0, 1}});
+    const auto hit = boxHit(unitBox, Ray{.p = {0.5f, -0.5f, -5}, .v = {0, 0, 1}});
     ASSERT_TRUE(hit.has_value());
     EXPECT_FLOAT_EQ(*hit, 4.0f);
 }
@@ -116,13 +131,13 @@ TEST(BoxIntersectionTest, AxisAlignedRayInsideSlabHits)
 TEST(BoxIntersectionTest, ParallelRayOutsideSlabMisses)
 {
     // Travels along Z but sits outside the X slab the whole time.
-    const auto hit = testBoxIntersection(unitBox, Ray{.p = {5, 0, -5}, .v = {0, 0, 1}});
+    const auto hit = boxHit(unitBox, Ray{.p = {5, 0, -5}, .v = {0, 0, 1}});
     EXPECT_FALSE(hit.has_value());
 }
 
 TEST(BoxIntersectionTest, CornerGrazeHits)
 {
-    const auto hit = testBoxIntersection(unitBox, Ray{.p = {-5, -5, 0}, .v = {1, 1, 0}});
+    const auto hit = boxHit(unitBox, Ray{.p = {-5, -5, 0}, .v = {1, 1, 0}});
     ASSERT_TRUE(hit.has_value());
     EXPECT_FLOAT_EQ(*hit, 4.0f);
 }
@@ -225,6 +240,39 @@ TEST(MeshIntersectionTest, ReturnsClosestOfStackedTriangles)
     EXPECT_NEAR((ray.p + ray.v * hit.t).z, 0.0f, 1e-5f);
 }
 
+TEST(MeshIntersectionTest, TMaxCullsHitsAtOrBeyondIt)
+{
+    Mesh mesh;
+    mesh.name = "stack";
+    mesh.normals = {Vec3{0, 0, 1}};
+    for (float z : {-2.0f, 0.0f, -4.0f})
+    {
+        const uint32_t base = static_cast<uint32_t>(mesh.points.size());
+        mesh.points.push_back(Vec3{0, 0, z});
+        mesh.points.push_back(Vec3{1, 0, z});
+        mesh.points.push_back(Vec3{0, 1, z});
+        mesh.triangles.push_back(Triangle{.a = {base, 0}, .b = {base + 1, 0}, .c = {base + 2, 0}});
+    }
+
+    HostObject object = makeHostObject(std::move(mesh));
+    const TriangleMeshView view = object.hostView();
+    const Ray ray{.p = {0.2f, 0.2f, 5}, .v = {0, 0, -1}};
+    benchmark::Skip skip;
+
+    const auto within = intersectMeshImpl<HitKind::Closest>(ray, view, skip, 6.0f);
+    ASSERT_TRUE(within.valid());
+    EXPECT_NEAR(within.t, 5.0f, 1e-5f);
+
+    const auto culled = intersectMeshImpl<HitKind::Closest>(ray, view, skip, 4.5f);
+    EXPECT_FALSE(culled.valid());
+    EXPECT_EQ(culled.triangleID, -1);
+
+    const auto anyHit = intersectMeshImpl<HitKind::Any>(ray, view, skip, 100.0f);
+    ASSERT_TRUE(anyHit.valid());
+    EXPECT_GE(anyHit.triangleID, 0);
+    EXPECT_LT(anyHit.t, 100.0f);
+}
+
 TEST(MeshIntersectionTest, TraversalMatchesBruteForce)
 {
     test::DeterministicRng rng;
@@ -279,6 +327,69 @@ TEST(SceneIntersectionTest, EmptySceneMisses)
 {
     const auto hit = intersectScene(Ray{.p = {0, 0, 0}, .v = {0, 0, -1}}, std::span<const TriangleMeshView>{});
     EXPECT_FALSE(hit.valid());
+}
+
+// --- occludedScene (any-hit shadow query) ---
+
+TEST(OcclusionTest, BlockerBetweenThePointsOccludes)
+{
+    HostObject blocker = makeHostObject(unitTriangleMesh());
+    const std::array<TriangleMeshView, 1> objects{blocker.hostView()};
+
+    EXPECT_TRUE(occludedScene(Vec3{0.2f, 0.2f, 1}, Vec3{0.2f, 0.2f, -1}, objects));
+}
+
+TEST(OcclusionTest, BlockerBeyondTheTargetDoesNotOcclude)
+{
+    HostObject blocker = makeHostObject(unitTriangleMesh());
+    const std::array<TriangleMeshView, 1> objects{blocker.hostView()};
+
+    EXPECT_FALSE(occludedScene(Vec3{0.2f, 0.2f, 2}, Vec3{0.2f, 0.2f, 1}, objects));
+}
+
+TEST(OcclusionTest, BlockerBehindTheOriginDoesNotOcclude)
+{
+    HostObject blocker = makeHostObject(unitTriangleMesh());
+    const std::array<TriangleMeshView, 1> objects{blocker.hostView()};
+
+    EXPECT_FALSE(occludedScene(Vec3{0.2f, 0.2f, 1}, Vec3{0.2f, 0.2f, 2}, objects));
+}
+
+TEST(OcclusionTest, PointsCloserThanTheEpsilonAreNeverOccluded)
+{
+    HostObject blocker = makeHostObject(unitTriangleMesh());
+    const std::array<TriangleMeshView, 1> objects{blocker.hostView()};
+
+    EXPECT_FALSE(occludedScene(Vec3{0.2f, 0.2f, 1}, Vec3{0.2f, 0.2f, 1 - 1e-5f}, objects));
+}
+
+TEST(OcclusionTest, AgreesWithTheClosestHitAcrossObjects)
+{
+    test::DeterministicRng rng;
+    HostObject first = makeHostObject(scatteredTriangleMesh(rng, 40));
+    HostObject second = makeHostObject(scatteredTriangleMesh(rng, 40));
+    second.transform = Transform{.s = {1, 1, 1}, .p = {0.3f, -0.2f, 0.5f}};
+    const std::array<TriangleMeshView, 2> objects{first.hostView(), second.hostView()};
+
+    test::DeterministicRng pointRng{11};
+    int occluded_count = 0;
+    constexpr int pairs = 200;
+    for (int i = 0; i < pairs; ++i)
+    {
+        const Vec3 p0{(pointRng.rnd() - 0.5f) * 4.0f, (pointRng.rnd() - 0.5f) * 4.0f, 3.0f};
+        const Vec3 p1{(pointRng.rnd() - 0.5f) * 4.0f, (pointRng.rnd() - 0.5f) * 4.0f, pointRng.rnd() * -6.0f};
+
+        const auto distance = (p1 - p0).length();
+        const auto v = (p1 - p0) / distance;
+        const auto hit = intersectScene(Ray{.p = p0 + v * 1e-5, .v = v}, objects);
+        const bool expected = hit.valid() && hit.t < distance - 1e-5 * 2;
+
+        EXPECT_EQ(occludedScene(p0, p1, objects), expected) << "pair " << i;
+        occluded_count += expected;
+    }
+
+    EXPECT_GT(occluded_count, 0);
+    EXPECT_LT(occluded_count, pairs);
 }
 
 // --- benchmark counters ---

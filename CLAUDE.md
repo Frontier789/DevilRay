@@ -206,7 +206,9 @@ area-weighted sampler) must be built afterwards. `BBH::view()` exposes nodes to 
 
 Intersection entry points are declared in `include/tracing/Intersection.hpp`
 (`intersectTriangle`, `intersectMesh`, `intersectScene`, `occludedScene`) and return small
-hit structs rather than optionals. They are `inline` and defined in
+hit structs rather than optionals. `occludedScene` is an any-hit query: it
+passes `t_max` (the distance to the target) into `intersectMeshImpl<true>`, which culls
+beyond it and returns on the first hit. They are `inline` and defined in
 `include/tracing/IntersectionImpl.hpp`, so a translation unit that calls them (directly or
 through `ShadingUtils.hpp`) must include that header; the compiler warns "inline function
 used but never defined" if it does not. Cost can be instrumented via the `Benchmark` concept

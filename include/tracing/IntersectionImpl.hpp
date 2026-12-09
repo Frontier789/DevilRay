@@ -19,10 +19,10 @@ struct BoxInterval
     float exit_time;
 };
 
-inline HD BoxInterval findBoxInterval(const float min, const float max, const float p, const float v)
+inline HD BoxInterval findBoxInterval(const float min, const float max, const float p, const float inv_v)
 {
-    const auto t_min = (min - p) / v;
-    const auto t_max = (max - p) / v;
+    const auto t_min = (min - p) * inv_v;
+    const auto t_max = (max - p) * inv_v;
 
     return BoxInterval{
         .enter_time = std::min(t_min, t_max),
@@ -30,11 +30,11 @@ inline HD BoxInterval findBoxInterval(const float min, const float max, const fl
     };
 }
 
-inline HD std::optional<float> testBoxIntersection(const AABB &box, const Ray &ray)
+inline HD std::optional<float> testBoxIntersection(const AABB &box, const Ray &ray, const Vec3 &inv_v)
 {
-    const auto interval_x = findBoxInterval(box.min.x, box.max.x, ray.p.x, ray.v.x);
-    const auto interval_y = findBoxInterval(box.min.y, box.max.y, ray.p.y, ray.v.y);
-    const auto interval_z = findBoxInterval(box.min.z, box.max.z, ray.p.z, ray.v.z);
+    const auto interval_x = findBoxInterval(box.min.x, box.max.x, ray.p.x, inv_v.x);
+    const auto interval_y = findBoxInterval(box.min.y, box.max.y, ray.p.y, inv_v.y);
+    const auto interval_z = findBoxInterval(box.min.z, box.max.z, ray.p.z, inv_v.z);
 
     const auto enter_time = std::max(std::max(interval_x.enter_time, interval_y.enter_time), interval_z.enter_time);
     const auto exit_time = std::min(std::min(interval_x.exit_time, interval_y.exit_time), interval_z.exit_time);
@@ -154,13 +154,19 @@ HD void intersectTris(
     }
 }
 
-template<Benchmark B>
-HD MeshHit intersectMeshImpl(const Ray &ray_world, const TriangleMeshView &mesh, B &benchmark)
+enum class HitKind {
+    Any,
+    Closest
+};
+
+template<HitKind hit_kind, Benchmark B>
+HD MeshHit intersectMeshImpl(const Ray &ray_world, const TriangleMeshView &mesh, B &benchmark, float t_max = INFINITY)
 {
-    auto best = MeshHit::missed();
-    
+    auto best = MeshHit{.t = t_max, .triangleID = -1};
+
     const auto &bbh = mesh.bbh;
     const auto ray = mesh.model_to_world.applyInverse(ray_world);
+    const auto inv_v = ray.v.inv();
 
     // intersectTris(ray, tris, 0, tris.triangle_count, best, benchmark);
     // return best;
@@ -173,7 +179,7 @@ HD MeshHit intersectMeshImpl(const Ray &ray_world, const TriangleMeshView &mesh,
     {
         const auto &node = bbh.nodes[current_index];
         benchmark.registerBBoxTest();
-        const auto bboxHit = testBoxIntersection(node.box, ray);
+        const auto bboxHit = testBoxIntersection(node.box, ray, inv_v);
 
         if (bboxHit.has_value())
         {
@@ -184,6 +190,10 @@ HD MeshHit intersectMeshImpl(const Ray &ray_world, const TriangleMeshView &mesh,
                 if (node.isLeaf())
                 {
                     intersectTris(ray, mesh, node.tris_begin, node.tris_end, best, benchmark);
+
+                    if constexpr (hit_kind == HitKind::Any) {
+                        if (best.triangleID >= 0) return best;
+                    }
                 }
                 else
                 {
@@ -229,13 +239,15 @@ HD MeshHit intersectMeshImpl(const Ray &ray_world, const TriangleMeshView &mesh,
         }
     }
 
+    if (best.triangleID < 0) return MeshHit::missed();
+
     return best;
 }
 
 inline HD MeshHit intersectMesh(const Ray &ray_world, const TriangleMeshView &mesh)
 {
     benchmark::Skip skip_benchmarks;
-    return intersectMeshImpl(ray_world, mesh, skip_benchmarks);
+    return intersectMeshImpl<HitKind::Closest>(ray_world, mesh, skip_benchmarks);
 }
 
 template<Benchmark B>
@@ -245,7 +257,7 @@ HD SceneHit intersectSceneImpl(const Ray &ray_world, const std::span<const Trian
 
     for (int i=0; i<meshes.size(); ++i)
     {
-        auto intersection = intersectMeshImpl(ray_world, meshes[i], benchmark);
+        auto intersection = intersectMeshImpl<HitKind::Closest>(ray_world, meshes[i], benchmark);
 
         if (!intersection.valid()) continue;
         if (best.valid() && best.t <= intersection.t) continue;
@@ -279,10 +291,15 @@ HD bool occludedSceneImpl(Vec3 p0, Vec3 p1, std::span<const TriangleMeshView> ob
 
     Ray ray{.p = p0 + v * 1e-5, .v = v};
 
-    const auto hit = intersectSceneImpl(ray, objects, benchmark);
-    if (!hit.valid()) return false;
+    const float t_max = distance - 1e-5 * 2;
+    if (t_max <= 0) return false;
 
-    return hit.t < distance - 1e-5 * 2;
+    for (int i = 0; i < objects.size(); ++i)
+    {
+        if (intersectMeshImpl<HitKind::Any>(ray, objects[i], benchmark, t_max).valid()) return true;
+    }
+
+    return false;
 }
 
 inline HD bool occludedScene(Vec3 p0, Vec3 p1, std::span<const TriangleMeshView> objects)

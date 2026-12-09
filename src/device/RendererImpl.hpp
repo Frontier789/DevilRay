@@ -11,10 +11,6 @@
 #include <mutex>
 #include <optional>
 
-
-// Bumps the sample counter (the .w channel of the progressive accumulation
-// buffer) once per frame. Radiance is summed into .xyz by the shade kernel
-// across every bounce; the sample count must advance exactly once per frame.
 __global__ void accumulateSampleCount(Vec4 *colors, int path_count)
 {
     int idx = KERNEL_IDX(path_count);

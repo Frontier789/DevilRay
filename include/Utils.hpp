@@ -84,8 +84,7 @@ struct Vec3
     constexpr Vec3 &operator+=(const Vec3 &v) { return *this = *this + v; }
 
     constexpr Vec3 normalized() const {
-        const auto l = length();
-        return Vec3{x/l, y/l, z/l};
+        return *this / length();
     }
 
     constexpr Vec3 cross(const Vec3 &v) const {
