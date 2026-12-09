@@ -28,15 +28,5 @@ struct PathVertexData
     DeviceBuffer<TriangleIdentifier> ids;
     DeviceBuffer<int> alive;
 
-    PathVertexDataView view()
-    {
-        return PathVertexDataView{
-            .t = t.devicePtr(),
-            .bsdfPdfPrev = bsdfPdfPrev.devicePtr(),
-            .throughput = throughput.devicePtr(),
-            .prevSpecular = prevSpecular.devicePtr(),
-            .ids = ids.devicePtr(),
-            .alive = alive.devicePtr(),
-        };
-    }
+    PathVertexDataView view();
 };

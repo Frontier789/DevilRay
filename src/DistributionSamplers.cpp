@@ -12,6 +12,67 @@
 #include <utility>
 #include <vector>
 
+void AliasTable::ensureDeviceAllocation()
+{
+    entries.ensureDeviceAllocation();
+}
+
+AliasTableView AliasTable::view() const
+{
+    return AliasTableView{
+        .entries = entries.devicePtr(),
+        .entry_count = static_cast<int>(entries.size()),
+    };
+}
+
+AliasTableView AliasTable::hostView() const
+{
+    return AliasTableView{
+        .entries = entries.hostPtr(),
+        .entry_count = static_cast<int>(entries.size()),
+    };
+}
+
+AliasTable AliasTable::make_empty()
+{
+    return AliasTable{
+        .entries = {}
+    };
+}
+
+void AliasImageTable::ensureDeviceAllocation()
+{
+    pixel_entries.ensureDeviceAllocation();
+    row_entries.ensureDeviceAllocation();
+}
+
+AliasImageTableView AliasImageTable::view() const
+{
+    return AliasImageTableView{
+        .pixel_entries = pixel_entries.devicePtr(),
+        .row_entries = row_entries.devicePtr(),
+        .image_size = image_size,
+    };
+}
+
+AliasImageTableView AliasImageTable::hostView() const
+{
+    return AliasImageTableView{
+        .pixel_entries = pixel_entries.hostPtr(),
+        .row_entries = row_entries.hostPtr(),
+        .image_size = image_size,
+    };
+}
+
+AliasImageTable AliasImageTable::make_empty()
+{
+    return AliasImageTable{
+        .pixel_entries = {},
+        .row_entries = {},
+        .image_size = Size2i{0,0},
+    };
+}
+
 namespace
 {
     constexpr int UNINITIALIZED = -1;

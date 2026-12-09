@@ -16,11 +16,5 @@ struct RenderBuffers
 
     Size2i resolution;
 
-    RenderBuffersView view()
-    {
-        return RenderBuffersView{
-            .colors = colors.devicePtr(),
-            .resolution = resolution,
-        };
-    }
+    RenderBuffersView view();
 };

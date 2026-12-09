@@ -16,12 +16,5 @@ struct WavefrontData
     DeviceBuffer<int> current_mat;
     DeviceBuffer<int> sort_index;
 
-    WavefrontDataView view()
-    {
-        return WavefrontDataView{
-            .rays = rays.devicePtr(),
-            .current_mat = current_mat.devicePtr(),
-            .sort_index = sort_index.devicePtr(),
-        };
-    }
+    WavefrontDataView view();
 };

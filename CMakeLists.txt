@@ -73,7 +73,11 @@ add_library(${PROJECT_NAME}
             src/device/CudaTimer.cu
             src/device/DevUtils.cu
             src/device/DeviceMemory.cu
-            src/tracing/TriangleMesh.cpp)
+            src/tracing/Medium.cpp
+            src/tracing/Path.cpp
+            src/tracing/RenderBuffers.cpp
+            src/tracing/TriangleMesh.cpp
+            src/tracing/Wavefront.cpp)
 
 target_link_libraries(${PROJECT_NAME}
     stb::stb

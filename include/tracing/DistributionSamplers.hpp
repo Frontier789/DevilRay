@@ -66,33 +66,12 @@ struct AliasTable
 {
     DeviceArray<AliasEntry> entries;
 
-    void ensureDeviceAllocation()
-    {
-        entries.ensureDeviceAllocation();
-    }
+    void ensureDeviceAllocation();
 
-    AliasTableView view() const
-    {
-        return AliasTableView{
-            .entries = entries.devicePtr(),
-            .entry_count = static_cast<int>(entries.size()),
-        };
-    }
+    AliasTableView view() const;
+    AliasTableView hostView() const;
 
-    AliasTableView hostView() const
-    {
-        return AliasTableView{
-            .entries = entries.hostPtr(),
-            .entry_count = static_cast<int>(entries.size()),
-        };
-    }
-
-    static AliasTable make_empty()
-    {
-        return AliasTable{
-            .entries = {}
-        };
-    }
+    static AliasTable make_empty();
 
     static AliasTable make_uniform(int entry_count);
 };
@@ -146,40 +125,14 @@ struct AliasImageTable
 
     Size2i image_size;
 
-    void ensureDeviceAllocation()
-    {
-        pixel_entries.ensureDeviceAllocation();
-        row_entries.ensureDeviceAllocation();
-    }
+    void ensureDeviceAllocation();
 
-    AliasImageTableView view() const
-    {
-        return AliasImageTableView{
-            .pixel_entries = pixel_entries.devicePtr(),
-            .row_entries = row_entries.devicePtr(),
-            .image_size = image_size,
-        };
-    }
-
-    AliasImageTableView hostView() const
-    {
-        return AliasImageTableView{
-            .pixel_entries = pixel_entries.hostPtr(),
-            .row_entries = row_entries.hostPtr(),
-            .image_size = image_size,
-        };
-    }
+    AliasImageTableView view() const;
+    AliasImageTableView hostView() const;
 
     HD bool empty() const { return pixel_entries.size() == 0; }
 
-    static AliasImageTable make_empty()
-    {
-        return AliasImageTable{
-            .pixel_entries = {},
-            .row_entries = {},
-            .image_size = Size2i{0,0},
-        };
-    }
+    static AliasImageTable make_empty();
 };
 
 struct AliasImageSample

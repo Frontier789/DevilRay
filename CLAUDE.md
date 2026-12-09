@@ -97,7 +97,7 @@ When adding tests:
   and reports triangle/bbox test counts.
 - **`sample_image`** (`sample_image/`) — headless CLI that draws points from an image with an
   `AliasImageTable` (weighted by luminance, or by fine detail with `-d`) and renders them as
-  a Voronoi mosaic. Its option parsing is the header-only `sample_image/include/CommandLine.hpp`.
+  a Voronoi mosaic. Its option parsing lives in `sample_image/include/CommandLine.hpp` (implemented in `sample_image/src/CommandLine.cpp`, which the CommandLine test compiles in directly).
 
 ### Host/device split
 

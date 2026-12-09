@@ -66,6 +66,7 @@ add_test_dr(test_camera_controller)
 
 add_test_dr(test_command_line)
 target_include_directories(test_command_line PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../sample_image/include)
+target_sources(test_command_line PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../sample_image/src/CommandLine.cpp)
 
 # GPU tests: one process each, so the CUDA context is initialized only once.
 add_shared_gpu_test_dr(test_cuda    src/test_cuda.cu)
