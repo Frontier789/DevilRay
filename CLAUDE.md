@@ -179,8 +179,10 @@ uses CUB stream compaction to gather still-alive paths into `sort_index`, so lat
 skip dead paths.
 
 Radiance sums into a `Vec4` accumulation buffer whose `.w` counts samples; a separate
-kernel bumps that counter exactly once per frame. The integrator combines BSDF sampling
-with **NEE** (next-event estimation) through `powerHeuristic` (**MIS**). Lights are chosen
+kernel bumps that counter exactly once per frame. `createPixels()` resolves that buffer into
+the RGBA8 display image on the GPU (`packDisplayPixels` in `RendererImpl.hpp`: divide by
+`.w`, clamp, optional sRGB, y-flip) and copies back only the packed pixels. The integrator
+combines BSDF sampling with **NEE** (next-event estimation) through `powerHeuristic` (**MIS**). Lights are chosen
 with an `AliasTable` (`include/tracing/DistributionSamplers.hpp`) weighted by radiant power,
 then a triangle within the mesh, then a point on that triangle. Materials are a
 `std::variant` (`include/tracing/Material.hpp`) dispatched with `std::get_if`. Setting
@@ -232,6 +234,10 @@ triangle area, which `barycentricCoordinates` relies on.
   `clang-tidy`'s `misc-include-cleaner` is a good check, but it wrongly calls
   `IntersectionImpl.hpp` unused (it holds the inline definitions the call sites need) and does
   not see CUDA macros or placement `new`.
+- No comments. When code needs more context, give it a name: extract a helper function
+  or a well-named variable instead of explaining it in a comment. Comment only something
+  weird or unexpected that a name can't convey, and even then try to restructure first.
+  The AI-generated disclaimer at the top of new files is the one required exception.
 - `devil_ray_lib` builds with `-Wmissing-field-initializers`: brace-initialize *every*
   field of the plain structs handed to kernels, or expect a warning.
 - The build passes `-Xptxas -v` and `-lineinfo`, so register and spill counts print while

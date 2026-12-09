@@ -237,3 +237,18 @@ TEST(RendererOutputTest, GammaCorrectedOutputAppliesTheSrgbTransferCurve)
 
     expectEveryChannelIs(renderer.getPixels()[0], expected_byte);
 }
+
+TEST(RendererOutputTest, LinearOutputSaturatesRadianceAboveOne)
+{
+    constexpr float brighter_than_white = 3.0f;
+    Renderer renderer(resolution);
+    showEmitterFillingTheView(renderer);
+    renderer.setScene(sceneWithEmitterFillingTheView(brighter_than_white));
+    renderer.setOutputOptions(OutputOptions{.linearity = OutputLinearity::Linear});
+
+    renderTimes(renderer, 2);
+
+    const uint32_t *pixels = renderer.getPixels();
+    for (int i = 0; i < resolution.area(); ++i)
+        expectEveryChannelIs(pixels[i], 255);
+}

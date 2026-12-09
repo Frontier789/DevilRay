@@ -98,9 +98,9 @@ void Renderer::createPixels()
     const auto linearity = m_output_options.linearity;
     auto toSRGB = [&linearity](float linear) -> float
     {
-        if (linearity == OutputLinearity::Linear) return linear;
-
         const float r = std::clamp(linear, 0.f, 1.f);
+        if (linearity == OutputLinearity::Linear) return r;
+
         if (r < 0.0031308) return r * 12.92;
         return std::pow(r, 1/2.4f)*1.055 - 0.055f;
     };

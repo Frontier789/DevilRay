@@ -357,7 +357,8 @@ __global__ void shadeDebug(
     RenderBuffersView output
 )
 {
-    int idx = KERNEL_IDX(*alive_count);
+    const int thread_idx = KERNEL_IDX(*alive_count);
+    const int idx = wavefront.sort_index[thread_idx];
 
     Vec4 color{0, 0, 0, 0};
 
@@ -367,7 +368,7 @@ __global__ void shadeDebug(
         const auto &object = objects[ids.meshID];
         const auto &material = materials[object.material];
 
-        const auto world_ray = wavefront.rays[wavefront.sort_index[idx]];
+        const auto world_ray = wavefront.rays[idx];
         const auto model_ray = object.model_to_world.applyInverse(world_ray);
 
         const auto &tri = object.triangles[ids.triangleID];
