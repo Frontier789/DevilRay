@@ -25,7 +25,7 @@ namespace
         for (int i = 0; i < count; ++i)
         {
             const float x = static_cast<float>(i) * 10.0f;
-            const uint32_t base = static_cast<uint32_t>(mesh.points.size());
+            const auto base = static_cast<int32_t>(mesh.points.size());
             mesh.points.push_back(Vec3{x, 0, 0});
             mesh.points.push_back(Vec3{x + 1, 0, 0});
             mesh.points.push_back(Vec3{x, 1, 0});

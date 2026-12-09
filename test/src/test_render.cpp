@@ -309,9 +309,9 @@ TEST(RendererTest, TriangleSceneRender) {
 
     auto addTriangle = [&](const Vec3 &a, const Vec3 &b, const Vec3 &c, int mat_idx) {
         Mesh mesh;
-        const uint32_t ia = mesh.points.size(); mesh.points.push_back(a);
-        const uint32_t ib = mesh.points.size(); mesh.points.push_back(b);
-        const uint32_t ic = mesh.points.size(); mesh.points.push_back(c);
+        const auto ia = static_cast<int32_t>(mesh.points.size()); mesh.points.push_back(a);
+        const auto ib = static_cast<int32_t>(mesh.points.size()); mesh.points.push_back(b);
+        const auto ic = static_cast<int32_t>(mesh.points.size()); mesh.points.push_back(c);
 
         const auto normal = (b - a).cross(c - a).normalized();
         mesh.normals.push_back(normal);

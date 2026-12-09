@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -126,8 +127,8 @@ TEST(MeshLoaderTest, HandlesAllFaceIndexFormats) {
     const auto &position_and_normal = m.triangles[2];
     const auto &position_texture_and_normal = m.triangles[3];
 
-    constexpr uint32_t first_normal = 0;
-    constexpr uint32_t second_normal = 1;
+    constexpr int32_t first_normal = 0;
+    constexpr int32_t second_normal = 1;
 
     EXPECT_EQ(position_only.a.pi, 0);
     EXPECT_EQ(position_only.a.ni, first_normal) << "A face without normals falls back to the first normal";
@@ -151,6 +152,10 @@ TEST(MeshLoaderTest, ThrowsOnInvalidContent) {
         {"zero_index.obj", "v 0 0 0\nf 0 0 0\n"},
         {"vertex_missing_z_coordinate.obj", "v 0.1 0.2\nf 1 1 1\n"},
         {"index_overflowing_int.obj", "v 0 0 0\nf 9999999999999999999999 1 1\n"},
+        {"index_overflowing_int32.obj", "v 0 0 0\nf 3000000000 1 1\n"},
+        {"face_vertex_without_position.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf /1/1 2 3\n"},
+        {"garbage_after_index.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1x 2 3\n"},
+        {"garbage_after_coordinate.obj", "v 0 0 0.5.5\n"},
     };
 
     for (const auto& [filename, content] : invalidCases) {
@@ -163,18 +168,108 @@ TEST(MeshLoaderTest, ThrowsOnInvalidContent) {
     }
 }
 
-TEST(MeshLoaderTest, RelativeNegativeIndicesAreNotSupported) {
+TEST(MeshLoaderTest, RelativeIndicesCountBackFromTheLastElementDefinedBeforeTheFace) {
     const std::string filename = "relative_indices.obj";
     const std::string content =
         "v 0 0 0\n"
         "v 1 0 0\n"
         "v 0 1 0\n"
         "vn 0 0 1\n"
-        "f -3//-1 -2//-1 -1//-1\n";
+        "f -3//-1 -2//-1 -1//-1\n"
+        "v 0 0 1\n"
+        "vn 1 0 0\n"
+        "f -4//-2 -1//-1 -2//-1\n";
+
+    createObjFile(output_folder / filename, content);
+    const Mesh m = loadMesh(output_folder / filename);
+
+    ASSERT_EQ(m.triangles.size(), 2);
+
+    const auto &first = m.triangles[0];
+    EXPECT_EQ(first.a.pi, 0);
+    EXPECT_EQ(first.b.pi, 1);
+    EXPECT_EQ(first.c.pi, 2);
+    EXPECT_EQ(first.a.ni, 0);
+    EXPECT_EQ(first.c.ni, 0);
+
+    const auto &second = m.triangles[1];
+    EXPECT_EQ(second.a.pi, 0);
+    EXPECT_EQ(second.b.pi, 3);
+    EXPECT_EQ(second.c.pi, 2);
+    EXPECT_EQ(second.a.ni, 0);
+    EXPECT_EQ(second.b.ni, 1);
+}
+
+TEST(MeshLoaderTest, RelativeIndexReachingBeforeTheFirstElementThrows) {
+    const std::string filename = "relative_index_too_far.obj";
+    const std::string content =
+        "v 0 0 0\n"
+        "v 1 0 0\n"
+        "v 0 1 0\n"
+        "f -4 -2 -1\n";
 
     createObjFile(output_folder / filename, content);
 
     EXPECT_THROW(loadMesh(output_folder / filename), std::runtime_error);
+}
+
+TEST(MeshLoaderTest, HandlesWindowsLineEndingsAndMissingFinalNewline) {
+    const std::string filename = "crlf.obj";
+    const std::string content =
+        "o crlf\r\n"
+        "v 0 0 0\r\n"
+        "v 1 0 0\r\n"
+        "v 0 1 0\r\n"
+        "vn 0 0 1\r\n"
+        "f 1//1 2//1 3//1";
+
+    createObjFile(output_folder / filename, content);
+    const Mesh m = loadMesh(output_folder / filename);
+
+    EXPECT_EQ(m.name, "crlf");
+    EXPECT_EQ(m.points.size(), 3);
+    ASSERT_EQ(m.triangles.size(), 1);
+    EXPECT_EQ(m.triangles[0].c.pi, 2);
+}
+
+TEST(MeshLoaderTest, ParsesCoordinatesInEveryNumberNotation) {
+    const std::string filename = "number_notation.obj";
+    const std::string content =
+        "v\t-1.5   +2 3e-2\n"
+        "v .5 -0 1E2\n";
+
+    createObjFile(output_folder / filename, content);
+    const Mesh m = loadMesh(output_folder / filename);
+
+    ASSERT_EQ(m.points.size(), 2);
+    EXPECT_FLOAT_EQ(m.points[0].x, -1.5f);
+    EXPECT_FLOAT_EQ(m.points[0].y, 2.0f);
+    EXPECT_FLOAT_EQ(m.points[0].z, 0.03f);
+    EXPECT_FLOAT_EQ(m.points[1].x, 0.5f);
+    EXPECT_FLOAT_EQ(m.points[1].y, 0.0f);
+    EXPECT_FLOAT_EQ(m.points[1].z, 100.0f);
+}
+
+TEST(MeshLoaderTest, IgnoresTrailingVertexColors) {
+    const std::string filename = "vertex_colors.obj";
+    createObjFile(output_folder / filename, "v 1 2 3 0.5 0.25 1.0\n");
+
+    const Mesh m = loadMesh(output_folder / filename);
+
+    ASSERT_EQ(m.points.size(), 1);
+    EXPECT_FLOAT_EQ(m.points[0].z, 3.0f);
+}
+
+TEST(MeshLoaderTest, ParseErrorsNameTheLine) {
+    const std::string filename = "error_line.obj";
+    createObjFile(output_folder / filename, "# header\nv 0 0 0\nv 0 x 0\n");
+
+    try {
+        loadMesh(output_folder / filename);
+        FAIL() << "Expected a parse error";
+    } catch (const std::runtime_error &error) {
+        EXPECT_NE(std::string(error.what()).find("Line 3"), std::string::npos) << error.what();
+    }
 }
 
 TEST(MeshLoaderTest, MissingFileThrows) {
@@ -230,7 +325,8 @@ TEST(MeshLoaderTest, FacesWithoutNormalsStillReferenceAValidNormal) {
 
     ASSERT_EQ(m.triangles.size(), 1);
     for (const Vertex &vertex : {m.triangles[0].a, m.triangles[0].b, m.triangles[0].c}) {
-        EXPECT_LT(vertex.ni, m.normals.size());
+        EXPECT_GE(vertex.ni, 0);
+        EXPECT_LT(static_cast<size_t>(vertex.ni), m.normals.size());
     }
 }
 
@@ -242,8 +338,8 @@ namespace
         {
             for (const Vertex &vertex : {triangle.a, triangle.b, triangle.c})
             {
-                if (vertex.pi >= mesh.points.size()) return false;
-                if (vertex.ni >= mesh.normals.size()) return false;
+                if (vertex.pi < 0 || static_cast<size_t>(vertex.pi) >= mesh.points.size()) return false;
+                if (vertex.ni < 0 || static_cast<size_t>(vertex.ni) >= mesh.normals.size()) return false;
             }
         }
 
@@ -318,9 +414,9 @@ TEST(MeshGeometryTest, CoarseNormalsAreFaceNormals)
     EXPECT_NEAR(mesh.normals[0].y, 0.0f, 1e-6f);
     EXPECT_NEAR(mesh.normals[0].z, 1.0f, 1e-6f);
 
-    EXPECT_EQ(mesh.triangles[0].a.ni, 0u);
-    EXPECT_EQ(mesh.triangles[0].b.ni, 0u);
-    EXPECT_EQ(mesh.triangles[0].c.ni, 0u);
+    EXPECT_EQ(mesh.triangles[0].a.ni, 0);
+    EXPECT_EQ(mesh.triangles[0].b.ni, 0);
+    EXPECT_EQ(mesh.triangles[0].c.ni, 0);
 }
 
 TEST(MeshGeometryTest, CoarseNormalsAreGeneratedPerTriangle)
@@ -336,6 +432,6 @@ TEST(MeshGeometryTest, CoarseNormalsAreGeneratedPerTriangle)
     generateCoarseNormals(mesh);
 
     ASSERT_EQ(mesh.normals.size(), 2u);
-    EXPECT_EQ(mesh.triangles[0].a.ni, 0u);
-    EXPECT_EQ(mesh.triangles[1].a.ni, 1u);
+    EXPECT_EQ(mesh.triangles[0].a.ni, 0);
+    EXPECT_EQ(mesh.triangles[1].a.ni, 1);
 }

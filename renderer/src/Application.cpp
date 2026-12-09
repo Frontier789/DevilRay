@@ -149,7 +149,7 @@ void Application::loadMeshes()
             const float cy = totalSize * -0.5f + (tileSize + padding) * y + tileSize * 0.5f;
             const float half = tileSize * 0.5f;
 
-            const auto baseIndex = static_cast<uint32_t>(mesh.points.size());
+            const auto baseIndex = static_cast<int32_t>(mesh.points.size());
             mesh.points.push_back(Vec3{cx - half, 0, cy - half});
             mesh.points.push_back(Vec3{cx + half, 0, cy - half});
             mesh.points.push_back(Vec3{cx + half, 0, cy + half});

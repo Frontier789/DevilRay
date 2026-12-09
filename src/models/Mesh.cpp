@@ -2,120 +2,278 @@
 
 #include "Utils.hpp"
 
+#include <array>
+#include <charconv>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace
 {
-    Vertex parseVertex(std::string str)
+    constexpr bool isBlank(char c)
     {
-        for (const auto c : str)
+        return c == ' ' || c == '\t' || c == '\r' || c == '\v' || c == '\f';
+    }
+
+    class TokenReader
+    {
+    public:
+        explicit TokenReader(std::string_view text) : rest(text) {}
+
+        std::string_view next()
         {
-            if (std::string("0123456789/").find(c) == std::string::npos)
-            {
-                throw std::runtime_error(std::string("Found unknown character in face descriptor: '") + c + "'");
-            }
+            skipBlanks();
+
+            size_t length = 0;
+            while (length < rest.size() && !isBlank(rest[length])) ++length;
+
+            const auto token = rest.substr(0, length);
+            rest.remove_prefix(length);
+            return token;
         }
 
-        std::stringstream ss(str);
-        std::string index_text;
+    private:
+        void skipBlanks()
+        {
+            size_t count = 0;
+            while (count < rest.size() && isBlank(rest[count])) ++count;
+            rest.remove_prefix(count);
+        }
 
-        Vertex v{
-            .pi = 1,
-            .ni = 1,
+        std::string_view rest;
+    };
+
+    template<typename T>
+    bool parseWholeToken(std::string_view token, T &value)
+    {
+        const auto end = token.data() + token.size();
+        const auto [ptr, ec] = std::from_chars(token.data(), end, value);
+        return ec == std::errc{} && ptr == end;
+    }
+
+    float parseCoordinate(std::string_view token)
+    {
+        if (token.starts_with('+')) token.remove_prefix(1);
+
+        float value = 0;
+        if (token.empty() || !parseWholeToken(token, value))
+        {
+            throw std::runtime_error(std::format("Failed to parse coordinate: '{}'", token));
+        }
+
+        return value;
+    }
+
+    Vec3 parseVec3(TokenReader &tokens)
+    {
+        const float x = parseCoordinate(tokens.next());
+        const float y = parseCoordinate(tokens.next());
+        const float z = parseCoordinate(tokens.next());
+        return Vec3{x, y, z};
+    }
+
+    int32_t parseIndex(std::string_view token, size_t defined_count)
+    {
+        int32_t index = 0;
+        if (!parseWholeToken(token, index))
+        {
+            throw std::runtime_error(std::format("Failed to parse index: '{}'", token));
+        }
+
+        const bool is_relative = index < 0;
+        return is_relative ? static_cast<int32_t>(defined_count) + index : index - 1;
+    }
+
+    Vertex parseFaceVertex(std::string_view token, const Mesh &mesh)
+    {
+        constexpr size_t max_fields = 3;
+        std::array<std::string_view, max_fields> fields{};
+        size_t field_count = 0;
+
+        while (true)
+        {
+            if (field_count == max_fields)
+            {
+                throw std::runtime_error(std::format("Too many indices in face vertex: '{}'", token));
+            }
+
+            const auto slash = token.find('/');
+            fields[field_count++] = token.substr(0, slash);
+
+            if (slash == std::string_view::npos) break;
+            token.remove_prefix(slash + 1);
+        }
+
+        const auto position_field = fields[0];
+        const auto normal_field = fields[2];
+
+        if (position_field.empty())
+        {
+            throw std::runtime_error("Face vertex is missing its position index");
+        }
+
+        constexpr int32_t first_normal = 0;
+
+        return Vertex{
+            .pi = parseIndex(position_field, mesh.points.size()),
+            .ni = normal_field.empty() ? first_normal : parseIndex(normal_field, mesh.normals.size()),
         };
+    }
 
-        int index_kind = 0;
+    void parseFace(TokenReader &tokens, Mesh &mesh)
+    {
+        constexpr size_t TRIANGLE_SIDES = 3;
+        std::array<Vertex, TRIANGLE_SIDES> vertices{};
+        size_t side_count = 0;
 
-        while (std::getline(ss, index_text, '/'))
+        for (auto token = tokens.next(); !token.empty(); token = tokens.next())
         {
-            if (!index_text.empty() && index_kind < 3)
-            {
-                const int index = std::stoi(index_text);
+            const auto vertex = parseFaceVertex(token, mesh);
+            if (side_count < TRIANGLE_SIDES) vertices[side_count] = vertex;
+            ++side_count;
+        }
 
-                if (index_kind == 0) v.pi = index;
-                if (index_kind == 1);
-                if (index_kind == 2) v.ni = index;
+        if (side_count > TRIANGLE_SIDES)
+        {
+            throw std::runtime_error(std::format(
+                "Triangulation not supported. Found face with {} vertices", side_count
+            ));
+        }
+
+        if (side_count < TRIANGLE_SIDES) return;
+
+        mesh.triangles.push_back(Triangle{.a = vertices[0], .b = vertices[1], .c = vertices[2]});
+    }
+
+    void parseLine(std::string_view line, Mesh &mesh)
+    {
+        TokenReader tokens(line);
+        const auto tag = tokens.next();
+
+        if (tag.empty() || tag.starts_with('#')) return;
+        if (tag == "mtllib" || tag == "s" || tag == "vt") return;
+
+        if (tag == "v")
+        {
+            mesh.points.push_back(parseVec3(tokens));
+            return;
+        }
+
+        if (tag == "vn")
+        {
+            mesh.normals.push_back(parseVec3(tokens));
+            return;
+        }
+
+        if (tag == "o")
+        {
+            const auto name = tokens.next();
+            if (!name.empty()) mesh.name = name;
+            return;
+        }
+
+        if (tag == "f")
+        {
+            parseFace(tokens, mesh);
+            return;
+        }
+
+        throw std::runtime_error(std::format("Unrecognized tag: {}", tag));
+    }
+
+    Mesh parseObj(std::string_view text)
+    {
+        Mesh mesh;
+        mesh.name = "Mesh";
+
+        size_t line_number = 0;
+
+        while (!text.empty())
+        {
+            ++line_number;
+
+            const auto line_end = text.find('\n');
+            const auto line = text.substr(0, line_end);
+            text.remove_prefix(line_end == std::string_view::npos ? text.size() : line_end + 1);
+
+            try
+            {
+                parseLine(line, mesh);
             }
-
-            ++index_kind;
-        }
-
-        if (index_kind > 3)
-        {
-            throw std::runtime_error("Unexpected number of indices in face vertex: " + std::to_string(index_kind));
-        }
-
-        return v;
-    }
-
-    void trim(std::string &line)
-    {
-        if (line.empty()) return;
-
-        size_t i = line.size();
-
-        while (i > 0 && (line[i-1] == ' ' || line[i-1] == '\t' || line[i-1] == '\n' || line[i-1] == '\r'))
-        {
-            --i;
-        }
-
-        line = line.substr(0, i);
-    }
-
-    void fixVertexIndices(Mesh &m)
-    {
-        if (m.normals.empty())
-        {
-            m.normals.push_back(Vec3{0,0,0});
-        }
-
-        const int pointCount = m.points.size();
-        const int normalCount = m.normals.size();
-
-        for (int i=0; i<m.triangles.size(); ++i)
-        {
-            Triangle &t = m.triangles[i];
-
-            for (Vertex *v : {&t.a, &t.b, &t.c})
+            catch (const std::runtime_error &error)
             {
-                if (v->pi < 0) v->pi = pointCount + v->pi;
-                else v->pi--;
+                throw std::runtime_error(std::format("Line {}: {}", line_number, error.what()));
+            }
+        }
 
-                if (v->ni < 0) v->ni = normalCount + v->ni;
-                else v->ni--;
+        return mesh;
+    }
 
-                if (v->pi < 0 || v->pi >= pointCount)
+    std::string readWholeFile(const std::string &fileName)
+    {
+        std::ifstream in(fileName, std::ios::binary);
+        if (!in)
+        {
+            throw std::runtime_error("Failed to open " + fileName);
+        }
+
+        const auto size = std::filesystem::file_size(fileName);
+        std::string content(size, '\0');
+        in.read(content.data(), static_cast<std::streamsize>(size));
+
+        if (static_cast<size_t>(in.gcount()) != size)
+        {
+            throw std::runtime_error("Failed to read " + fileName);
+        }
+
+        return content;
+    }
+
+    void addPlaceholderNormalIfMissing(Mesh &mesh)
+    {
+        if (mesh.normals.empty())
+        {
+            mesh.normals.push_back(Vec3{0, 0, 0});
+        }
+    }
+
+    bool isInRange(int32_t index, size_t count)
+    {
+        return index >= 0 && static_cast<size_t>(index) < count;
+    }
+
+    void validateVertexIndices(const Mesh &mesh)
+    {
+        for (size_t i = 0; i < mesh.triangles.size(); ++i)
+        {
+            const Triangle &t = mesh.triangles[i];
+
+            for (const Vertex &v : {t.a, t.b, t.c})
+            {
+                if (!isInRange(v.pi, mesh.points.size()))
                 {
                     throw std::runtime_error(std::format(
                         "Invalid position index on triangle {}: {}. Number of points is {}.",
-                        i, v->pi, pointCount
+                        i, v.pi, mesh.points.size()
                     ));
                 }
 
-                if (v->ni < 0 || v->ni >= normalCount)
+                if (!isInRange(v.ni, mesh.normals.size()))
                 {
                     throw std::runtime_error(std::format(
                         "Invalid normal index on triangle {}: {}. Number of normals is {}.",
-                        i, v->ni, normalCount
+                        i, v.ni, mesh.normals.size()
                     ));
                 }
             }
-        }
-    }
-
-    void checkStream(std::stringstream &ss)
-    {
-        if (ss.fail())
-        {
-            throw std::runtime_error("Failed to parse: " + ss.str());
         }
     }
 } // namespace
@@ -127,68 +285,10 @@ Mesh loadMesh(const std::string &fileName) {
         throw std::runtime_error("File " + fileName + " does not exist");
     }
 
-    std::ifstream in(fileName);
-    std::string line;
+    Mesh mesh = parseObj(readWholeFile(fileName));
 
-    Mesh mesh;
-    mesh.name = "Mesh";
-
-    while (std::getline(in, line))
-    {
-        trim(line);
-
-        std::stringstream ss(std::move(line));
-
-        std::string tag;
-        ss >> tag;
-
-        if (tag == "") continue;
-        if (tag[0] == '#') continue;
-        if (tag == "mtllib") continue;
-        if (tag == "s") continue;
-        if (tag == "v") {
-            Vec3 p;
-            ss >> p.x >> p.y >> p.z;
-            checkStream(ss);
-
-            mesh.points.push_back(p);
-            continue;
-        }
-        if (tag == "vn") {
-            Vec3 n;
-            ss >> n.x >> n.y >> n.z;
-            checkStream(ss);
-
-            mesh.normals.push_back(n);
-            continue;
-        }
-        if (tag == "vt") continue;
-        if (tag == "o") {
-            ss >> mesh.name;
-            continue;
-        }
-        if (tag == "f") {
-            std::vector<Vertex> verts;
-            std::string indices;
-
-            while (ss >> indices)
-                verts.push_back(parseVertex(std::move(indices)));
-
-            if (verts.size() < 3) continue;
-
-            if (verts.size() > 3)
-            {
-                throw std::runtime_error("Triangulation not supported. Found face with " + std::to_string(verts.size()) + " vertices");
-            }
-
-            mesh.triangles.emplace_back(verts[0], verts[1], verts[2]);
-            continue;
-        }
-
-        throw std::runtime_error("Unrecognized tag: " + tag);
-    }
-
-    fixVertexIndices(mesh);
+    addPlaceholderNormalIfMissing(mesh);
+    validateVertexIndices(mesh);
 
     return mesh;
 }

@@ -8,8 +8,8 @@
 
 struct Vertex
 {
-    uint32_t pi;
-    uint32_t ni;
+    int32_t pi;
+    int32_t ni;
 };
 
 struct Triangle

@@ -57,7 +57,7 @@ namespace
             const float cx = (rng.rnd() - 0.5f) * 4.0f;
             const float cy = (rng.rnd() - 0.5f) * 4.0f;
             const float cz = rng.rnd() * -5.0f;
-            const uint32_t base = static_cast<uint32_t>(mesh.points.size());
+            const auto base = static_cast<int32_t>(mesh.points.size());
             mesh.points.push_back(Vec3{cx, cy, cz});
             mesh.points.push_back(Vec3{cx + 0.6f, cy, cz});
             mesh.points.push_back(Vec3{cx, cy + 0.6f, cz});
@@ -225,7 +225,7 @@ TEST(MeshIntersectionTest, ReturnsClosestOfStackedTriangles)
     mesh.normals = {Vec3{0, 0, 1}};
     for (float z : {-2.0f, 0.0f, -4.0f})
     {
-        const uint32_t base = static_cast<uint32_t>(mesh.points.size());
+        const auto base = static_cast<int32_t>(mesh.points.size());
         mesh.points.push_back(Vec3{0, 0, z});
         mesh.points.push_back(Vec3{1, 0, z});
         mesh.points.push_back(Vec3{0, 1, z});
@@ -247,7 +247,7 @@ TEST(MeshIntersectionTest, TMaxCullsHitsAtOrBeyondIt)
     mesh.normals = {Vec3{0, 0, 1}};
     for (float z : {-2.0f, 0.0f, -4.0f})
     {
-        const uint32_t base = static_cast<uint32_t>(mesh.points.size());
+        const auto base = static_cast<int32_t>(mesh.points.size());
         mesh.points.push_back(Vec3{0, 0, z});
         mesh.points.push_back(Vec3{1, 0, z});
         mesh.points.push_back(Vec3{0, 1, z});
