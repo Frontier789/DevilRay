@@ -17,8 +17,6 @@
 #include "tracing/Path.hpp"
 #include "tracing/PixelSampling.hpp"
 
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -86,6 +84,7 @@ Renderer::Renderer(Size2i resolution)
     , m_pixel_sampling(PixelSampling::UniformRandom)
     , m_resolution(resolution)
     , m_pixels(resolution.area())
+    , m_device_pixels(DeviceBuffer<uint32_t>::allocate(resolution.area()))
     , m_displayPixels(resolution.area(), 0)
     , m_cuda_randoms(resolution.area())
     , m_renderTimes(20)
@@ -95,43 +94,14 @@ Renderer::Renderer(Size2i resolution)
 
 void Renderer::createPixels()
 {
-    const auto linearity = m_output_options.linearity;
-    auto toSRGB = [&linearity](float linear) -> float
+    OutputLinearity linearity;
     {
-        const float r = std::clamp(linear, 0.f, 1.f);
-        if (linearity == OutputLinearity::Linear) return r;
-
-        if (r < 0.0031308) return r * 12.92;
-        return std::pow(r, 1/2.4f)*1.055 - 0.055f;
-    };
-
-    auto to_u32 = [](auto f) -> uint32_t {return static_cast<uint32_t>(std::round(f));};
-
-    auto packPixel = [&](float r, float g, float b, float a) -> uint32_t {
-        return (to_u32(toSRGB(r) * 255)<< 0) |
-            (to_u32(toSRGB(g) * 255)<< 8) |
-            (to_u32(toSRGB(b) * 255)<<16) |
-            (to_u32(std::clamp(a, 0.0f, 1.0f) * 255)<<24);
-    };
-
-    auto setPixel = [&](int x, int y, float r, float g, float b, float a=1.0f) {
-        const auto flipped_y = m_resolution.height - y - 1;
-        m_pixels[x + flipped_y*m_resolution.width] = packPixel(r,g,b,a);
-    };
-
-    m_buffers.color.updateHostData();
-
-    const auto data = m_buffers.color.hostPtr();
-
-    for (int y=0;y<m_resolution.height;++y)
-    for (int x=0;x<m_resolution.width;++x)
-    {
-        const auto pix = data[x + y*m_resolution.width];
-        if (pix.w == 0)
-            setPixel(x, y, 0,0,0);
-        else
-            setPixel(x, y, pix.x / pix.w, pix.y / pix.w, pix.z / pix.w);
+        std::scoped_lock guard{m_renderMutex};
+        linearity = m_output_options.linearity;
     }
+
+    packPixels(linearity);
+    m_device_pixels.copyToHost(m_pixels.data(), m_pixels.size());
 }
 
 void Renderer::saveImage(const std::filesystem::path &path)

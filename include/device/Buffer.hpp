@@ -25,6 +25,11 @@ struct DeviceBuffer
         return host;
     }
 
+    void copyToHost(T *dst, size_t count) const
+    {
+        deviceData.copyToHost(dst, sizeof(T) * count);
+    }
+
     void copyFromHost(const T *ptr, size_t count)
     {
         deviceData.copyFromHost(ptr, sizeof(T) * count);

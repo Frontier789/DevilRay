@@ -5,6 +5,7 @@
 #include "RunningAverage.hpp"
 #include "Utils.hpp"
 #include "device/Binning.hpp"
+#include "device/Buffer.hpp"
 #include "device/Random.hpp"
 #include "tracing/Camera.hpp"
 #include "tracing/DistributionSamplers.hpp"
@@ -40,6 +41,7 @@ class Renderer
     AliasImageTable m_env_map_sampler;
 
     std::vector<uint32_t> m_pixels;
+    DeviceBuffer<uint32_t> m_device_pixels;
     std::vector<uint32_t> m_displayPixels;
 
     Scene m_scene;
@@ -79,4 +81,5 @@ public:
 private:
     void scheduleCpuRender();
     void scheduleDeviceRender();
+    void packPixels(OutputLinearity linearity);
 };

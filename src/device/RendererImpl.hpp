@@ -1,8 +1,12 @@
 #include "Renderer.hpp"
 #include "device/DevUtils.hpp"
+#include "tracing/OutputOptions.hpp"
 #include "tracing/PathGeneration.hpp"
 
 #include <cuda_runtime.h>
+
+#include <cmath>
+#include <cstdint>
 
 #include <mutex>
 #include <optional>
@@ -34,6 +38,49 @@ __global__ void accumulateSampleCount(Vec4 *colors, int path_count)
 
 //     std::cout << "At " << depth << " alive: " << static_cast<int>(aliveRatio*1000)/10.0f << "%" << std::endl;
 // }
+
+inline HD uint32_t encodeOutputChannel(float linear, OutputLinearity linearity)
+{
+    const float c = std::clamp(linear, 0.0f, 1.0f);
+
+    float encoded = c;
+    if (linearity == OutputLinearity::GammaCorrected)
+    {
+        encoded = c < 0.0031308f ? c * 12.92f : 1.055f * powf(c, 1.0f / 2.4f) - 0.055f;
+    }
+
+    return static_cast<uint32_t>(roundf(encoded * 255.0f));
+}
+
+__global__ void packDisplayPixels(const Vec4 *colors, uint32_t *pixels, Size2i resolution, OutputLinearity linearity)
+{
+    const int idx = KERNEL_IDX(resolution.area());
+
+    const int x = idx % resolution.width;
+    const int y = idx / resolution.width;
+    const int flipped_y = resolution.height - y - 1;
+
+    const auto pix = colors[idx];
+    const auto mean = pix.w == 0 ? Vec4{0, 0, 0, 0} : Vec4{pix.x / pix.w, pix.y / pix.w, pix.z / pix.w, 0};
+
+    pixels[x + flipped_y * resolution.width] =
+        (encodeOutputChannel(mean.x, linearity) <<  0) |
+        (encodeOutputChannel(mean.y, linearity) <<  8) |
+        (encodeOutputChannel(mean.z, linearity) << 16) |
+        (255u << 24);
+}
+
+void Renderer::packPixels(OutputLinearity linearity)
+{
+    constexpr int blockSize = 256;
+    const int pixel_count = m_resolution.area();
+    const int gridSize = (pixel_count + blockSize - 1) / blockSize;
+
+    packDisplayPixels<<<gridSize, blockSize>>>(
+        m_buffers.color.devicePtr(), m_device_pixels.devicePtr(), m_resolution, linearity);
+
+    CUDA_ERROR_CHECK();
+}
 
 void Renderer::scheduleDeviceRender()
 {
