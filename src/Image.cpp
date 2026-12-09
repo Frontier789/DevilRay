@@ -10,6 +10,7 @@
 #include <stb_image_write.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
@@ -44,7 +45,15 @@ Image4f loadHDR(const std::string &file_name)
     }
 
     auto img = Image4f::create_uninitialized(size);
-    std::memcpy(img.pixels.hostPtr(), data, size.area() * sizeof(Vec4));
+    const auto row_pixels = static_cast<size_t>(size.width);
+    const auto source = reinterpret_cast<const Vec4 *>(data);
+    Vec4 *destination = img.pixels.hostPtr();
+
+    parallel_for(size.height, [&](int row)
+    {
+        const auto offset = static_cast<size_t>(row) * row_pixels;
+        std::memcpy(destination + offset, source + offset, row_pixels * sizeof(Vec4));
+    });
     stbi_image_free(data);
 
     return img;

@@ -50,6 +50,12 @@ void printCudaDeviceInfo() {
     std::cout << "Compute Capability: " << deviceProp.major << "." << deviceProp.minor << std::endl;
 }
 
+void createCudaContext()
+{
+    cudaFree(nullptr);
+    CUDA_ERROR_CHECK();
+}
+
 __global__ void initRand(curandState *randStates, int elemCount, unsigned long seed) {
     int idx = KERNEL_IDX(elemCount);
 

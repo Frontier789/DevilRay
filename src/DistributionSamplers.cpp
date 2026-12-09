@@ -263,7 +263,7 @@ AliasImageTable generateAliasTable(const ImageView<const float> &image)
     const auto s = image.size;
 
     auto table = AliasImageTable{
-        .pixel_entries = DeviceArray<AliasEntry>(s.area(), AliasEntry{}),
+        .pixel_entries = DeviceArray<AliasEntry>::uninitialized(s.area()),
         .row_entries = DeviceArray<AliasEntry>(s.height, AliasEntry{}),
         .image_size = s,
     };
@@ -275,13 +275,16 @@ AliasImageTable generateAliasTable(const ImageView<const float> &image)
         const auto w = static_cast<size_t>(s.width);
         const auto importances = std::span{image.pixels + w*i, w};
 
+        AliasEntry *row_entries = table.pixel_entries.hostPtr() + w*i;
+
         const auto normalized_importances = normalizeImportances(importances);
         if (normalized_importances.total <= 0.0f) {
+            std::fill(row_entries, row_entries + w, AliasEntry{});
             row_sums[i] = 0.0f;
             return;
         }
 
-        buildAliasTable(normalized_importances.values, table.pixel_entries.hostPtr() + w*i);
+        buildAliasTable(normalized_importances.values, row_entries);
         row_sums[i] = normalized_importances.total;
     });
 

@@ -1,6 +1,7 @@
 #pragma once
 
 void printCudaDeviceInfo();
+void createCudaContext();
 
 #define CUDA_ERROR_CHECK() { cudaCheckLastError(__FILE__, __LINE__, true); }
 void cudaCheckLastError(const char *file, int line, bool abort=true);

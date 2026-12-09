@@ -8,12 +8,25 @@
 #include "tracing/TriangleMesh.hpp"
 
 #include <iostream>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
-Scene createScene(Meshes &meshes)
+std::optional<EnvironmentMap> loadEnvironmentMap(const std::string &fileName)
+{
+    try {
+        return EnvironmentMap::from_image(loadHDR(fileName));
+    } catch (const std::runtime_error &e)
+    {
+        std::cout << "Failed to load " << fileName << ": " << e.what() << std::endl;
+        std::cout << "Using no environment map" << std::endl;
+        return std::nullopt;
+    }
+}
+
+Scene createScene(Meshes &meshes, std::optional<EnvironmentMap> environmentMap)
 {
     Scene scene;
 
@@ -200,15 +213,7 @@ Scene createScene(Meshes &meshes)
 
     // addQuad(Vec3{0,-0.5,0}, Vec3{0,1,0}, Vec3{0,0,1}, 100, gray);
 
-    const std::string env_map_file = "images/meadow_2_4k.hdr";
-    try {
-        auto env = loadHDR(env_map_file);
-        scene.environment_map = EnvironmentMap::from_image(std::move(env));
-    } catch (std::runtime_error e)
-    {
-        std::cout << "Failed to load " << env_map_file << ": " << e.what() << std::endl;
-        std::cout << "Using no environment map" << std::endl;
-    }
+    scene.environment_map = std::move(environmentMap);
 
     return scene;
 }

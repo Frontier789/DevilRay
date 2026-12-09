@@ -3,9 +3,11 @@
 #include "Renderer.hpp"
 #include "Shaders.hpp"
 #include "Utils.hpp"
+#include "device/DevUtils.hpp"
 #include "models/Matrix.hpp"
 #include "models/Mesh.hpp"
 #include "tracing/Camera.hpp"
+#include "tracing/EnvironmentMap.hpp"
 #include "tracing/TriangleMesh.hpp"
 
 #include <GL/glew.h>
@@ -18,8 +20,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <future>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -241,13 +245,13 @@ void Application::initUiHandler()
     uiHandler.mouseDown = false;
 }
 
-void Application::initRenderer()
+void Application::initRenderer(std::optional<EnvironmentMap> environmentMap)
 {
     std::cout << "TRACE: initRenderer" << std::endl;
 
     renderer = std::make_unique<Renderer>(resolution / render_scale);
 
-    renderer->setScene(createScene(*meshes));
+    renderer->setScene(createScene(*meshes, std::move(environmentMap)));
     renderer->setCamera(cameraController.getCamera());
     renderer->setDebug(renderOptions.debug);
     renderer->setEnvironmentMapIntensityScale(renderOptions.environment_map_intensity_scale);
@@ -259,14 +263,25 @@ void Application::initRenderer()
 
 Application::Application()
 {
+    auto cudaReady = std::async(std::launch::async, []{
+        printCudaDeviceInfo();
+        createCudaContext();
+    });
+    auto meshesReady = std::async(std::launch::async, [this]{ loadMeshes(); });
+    auto environmentMapReady = std::async(std::launch::async, []{
+        return loadEnvironmentMap("images/meadow_2_4k.hdr");
+    });
+
     initGLFW();
 
     createWindow();
     createOpenGLObjects();
     initCameraController();
     initUiHandler();
-    loadMeshes();
-    initRenderer();
+
+    cudaReady.get();
+    meshesReady.get();
+    initRenderer(environmentMapReady.get());
 }
 
 Application::~Application()

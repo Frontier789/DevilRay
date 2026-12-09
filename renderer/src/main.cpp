@@ -1,5 +1,4 @@
 #include "Application.hpp"
-#include "device/DevUtils.hpp"
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -73,8 +72,6 @@ void runEventLoop(Application &app, DrawCallback drawCallback)
 
 
 int main() {
-    printCudaDeviceInfo();
-
     Application app;
 
     try {

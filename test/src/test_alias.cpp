@@ -492,6 +492,31 @@ TEST(AliasImageTableDistributionTest, DrawsEveryPixelWithItsShareOfTheTotalWeigh
     VerifyImageTableMatchesWeights(weights);
 }
 
+TEST(AliasImageTableDistributionTest, RowsWithoutWeightHoldDefaultEntries)
+{
+    constexpr int row_of_zeros = 1;
+    constexpr Size2i size{9, 4};
+
+    const auto weights = imageOfWeights(size, [](int x, int y)
+    {
+        return y == row_of_zeros ? 0.0f : 1.0f + static_cast<float>(x + y);
+    });
+
+    const auto table = generateAliasTable(weights.hostView());
+    ASSERT_FALSE(table.empty());
+
+    const AliasEntry *row = table.pixel_entries.hostPtr() + static_cast<size_t>(size.width) * row_of_zeros;
+    for (int x = 0; x < size.width; ++x)
+    {
+        SCOPED_TRACE(::testing::Message() << "entry " << x);
+        EXPECT_EQ(row[x].p_A, 0.0f);
+        EXPECT_EQ(row[x].pdf_A, 0.0f);
+        EXPECT_EQ(row[x].pdf_B, 0.0f);
+        EXPECT_EQ(row[x].A, 0);
+        EXPECT_EQ(row[x].B, 0);
+    }
+}
+
 TEST(AliasImageTableDistributionTest, WorksForDegenerateImageShapes)
 {
     for (const Size2i size : {Size2i{1, 1}, Size2i{1, 6}, Size2i{6, 1}, Size2i{2, 2}})

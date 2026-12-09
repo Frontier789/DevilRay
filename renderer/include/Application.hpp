@@ -5,6 +5,7 @@
 #include "Renderer.hpp"
 #include "Utils.hpp"
 #include "tracing/Camera.hpp"
+#include "tracing/EnvironmentMap.hpp"
 #include "tracing/PixelSampling.hpp"
 #include "tracing/Scene.hpp"
 #include "tracing/TriangleMesh.hpp"
@@ -18,6 +19,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <thread>
 
 struct Meshes
@@ -89,14 +91,15 @@ private:
     void createOpenGLObjects();
     void initCameraController();
     void initUiHandler();
-    void initRenderer();
+    void initRenderer(std::optional<EnvironmentMap> environmentMap);
 
     void handleCameraControl();
 
     void renderWorker();
 };
 
-Scene createScene(Meshes &meshes);
+std::optional<EnvironmentMap> loadEnvironmentMap(const std::string &fileName);
+Scene createScene(Meshes &meshes, std::optional<EnvironmentMap> environmentMap);
 
 Camera createCamera(
     Size2i resolution,
