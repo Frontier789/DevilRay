@@ -30,6 +30,7 @@ void Application::resetCamera()
     cameraController.yaw = 0;
     cameraController.distance = 2;
 
+    logging::debug("Camera reset");
     renderer->setCamera(cameraController.getCamera());
 }
 
@@ -45,12 +46,14 @@ void Application::handleUiEvents()
     constexpr const char* debug_names[] = {"Off", "UVChecker", "BariCoords", "WindingOrder", "Normal"};
     if (ImGui::Combo("Debug", reinterpret_cast<int*>(&renderOptions.debug), debug_names, IM_ARRAYSIZE(debug_names)))
     {
+        logging::debug("Debug view set to {}", debug_names[static_cast<int>(renderOptions.debug)]);
         renderer->setDebug(renderOptions.debug);
     }
 
     constexpr const char* pixel_sampling_names[] = {"Center", "UniformRandom"};
     if (ImGui::Combo("Pixel sampling", reinterpret_cast<int*>(&renderOptions.pixel_sampling), pixel_sampling_names, IM_ARRAYSIZE(pixel_sampling_names)))
     {
+        logging::debug("Pixel sampling set to {}", pixel_sampling_names[static_cast<int>(renderOptions.pixel_sampling)]);
         renderer->setPixelSampling(renderOptions.pixel_sampling);
     }
 

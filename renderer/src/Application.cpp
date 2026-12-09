@@ -283,12 +283,16 @@ Application::Application()
     cudaReady.get();
     meshesReady.get();
     initRenderer(environmentMapReady.get());
+
+    logging::info("Startup finished");
 }
 
 Application::~Application()
 {
+    logging::debug("Stopping the render thread");
     asyncData.renderingShouldStop.store(true, std::memory_order::relaxed);
     renderingThread.join();
+    logging::info("Shutting down after {} ray casts", renderer->getTotalCasts());
 
     glDeleteProgram(glObjects.shader);
 

@@ -25,16 +25,7 @@ namespace logging
         constexpr std::string_view level_environment_variable = "DEVILRAY_LOG_LEVEL";
         constexpr Level default_level = Level::Info;
 
-        using SteadyClock = std::chrono::steady_clock;
         using SystemClock = std::chrono::system_clock;
-
-        SteadyClock::time_point processStart()
-        {
-            static const auto start = SteadyClock::now();
-            return start;
-        }
-
-        [[maybe_unused]] const auto process_start_anchor = processStart();
 
         std::string &threadName()
         {
@@ -63,11 +54,8 @@ namespace logging
 
         std::string formatLine(Level level, std::string_view message)
         {
-            const auto uptime = std::chrono::duration<double>(SteadyClock::now() - processStart()).count();
-
-            return std::format("{} +{:.3f}s {:<5} [{}] {}\n",
+            return std::format("{} {:<5} [{}] {}\n",
                 timeOfDay(SystemClock::now()),
-                uptime,
                 levelName(level),
                 threadName(),
                 withoutTrailingNewlines(message));

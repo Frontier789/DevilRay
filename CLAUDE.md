@@ -224,7 +224,7 @@ triangle area, which `barycentricCoordinates` relies on.
 ## Conventions
 
 - Log through `logging::trace/debug/info/warn/error` (`include/Log.hpp`, `std::format` syntax)
-  rather than `std::cout`/`std::cerr`. Lines go to stderr with a timestamp, uptime, level and
+  rather than `std::cout`/`std::cerr`. Lines go to stderr with a timestamp, level and
   thread name; `DEVILRAY_LOG_LEVEL` (default `info`) sets the threshold. `.cu` files are
   compiled by nvcc's g++-12, which has no `<format>`, so they include `LogCore.hpp` and call
   `logging::write(level, message)`. Program output (CLI reports, `--help`) stays on stdout.

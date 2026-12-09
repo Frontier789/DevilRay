@@ -51,6 +51,19 @@ void printCudaDeviceInfo() {
         + ", compute capability " + std::to_string(deviceProp.major) + "." + std::to_string(deviceProp.minor));
 }
 
+CudaMemoryUsage queryCudaMemoryUsage()
+{
+    CudaMemoryUsage usage{
+        .free_bytes = 0,
+        .total_bytes = 0,
+    };
+
+    cudaMemGetInfo(&usage.free_bytes, &usage.total_bytes);
+    CUDA_ERROR_CHECK();
+
+    return usage;
+}
+
 void createCudaContext()
 {
     cudaFree(nullptr);

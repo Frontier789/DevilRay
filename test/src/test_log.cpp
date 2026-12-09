@@ -74,13 +74,13 @@ TEST(LogLevelTest, RejectsUnknownNames)
     EXPECT_EQ(logging::parseLevel("info "), std::nullopt);
 }
 
-TEST_F(LoggingTest, LineCarriesTimestampUptimeLevelThreadAndMessage)
+TEST_F(LoggingTest, LineCarriesTimestampLevelThreadAndMessage)
 {
     ::testing::internal::CaptureStderr();
     logging::info("hello {}", 42);
     const auto output = ::testing::internal::GetCapturedStderr();
 
-    const std::regex line_format(R"(\d{2}:\d{2}:\d{2}\.\d{3} \+\d+\.\d{3}s INFO  \[test\] hello 42\n)");
+    const std::regex line_format(R"(\d{2}:\d{2}:\d{2}\.\d{3} INFO  \[test\] hello 42\n)");
     EXPECT_TRUE(std::regex_match(output, line_format)) << output;
 }
 
@@ -185,7 +185,7 @@ TEST_F(LoggingTest, ConcurrentMessagesStayOnTheirOwnLines)
 
     ASSERT_EQ(lines.size(), static_cast<size_t>(thread_count * messages_per_thread));
 
-    const std::regex whole_line(R"(\S+ \+\S+s INFO  \[worker-(\d)\] message \d+ of worker (\d))");
+    const std::regex whole_line(R"(\S+ INFO  \[worker-(\d)\] message \d+ of worker (\d))");
     for (const auto &line : lines)
     {
         std::smatch match;

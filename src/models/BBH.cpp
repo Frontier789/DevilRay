@@ -107,18 +107,22 @@ namespace
 
 BBH generateSimpleBBH(Mesh &mesh)
 {
-    logging::trace("generateSimpleBBH for '{}'", mesh.name);
-
+    Timer timer;
     std::vector<BBHNode> nodes;
 
     auto &sorted_triangles = mesh.triangles;
 
     generateBBHLayer(nodes, sorted_triangles, 0, sorted_triangles.size(), 0, -1, mesh);
 
-    return BBH{
+    auto bbh = BBH{
         .depth = findBBHDepth(nodes[0], nodes),
         .nodes = DeviceVector{std::move(nodes)},
     };
+
+    logging::debug("Built BBH for '{}' in {:.1f} ms: {} triangles, {} nodes, depth {}",
+        mesh.name, timer.elapsedSeconds() * 1000, mesh.triangles.size(), bbh.nodes.size(), bbh.depth);
+
+    return bbh;
 }
 
 BBHView BBH::view()

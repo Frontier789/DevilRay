@@ -4,6 +4,7 @@
 #include "DebugOptions.hpp"
 #include "Image.hpp"
 #include "ImageMetadata.hpp"
+#include "Log.hpp"
 #include "Utils.hpp"
 #include "device/Array.hpp"
 #include "device/Binning.hpp"
@@ -89,7 +90,7 @@ Renderer::Renderer(Size2i resolution)
     , m_cuda_randoms(resolution.area())
     , m_renderTimes(20)
 {
-
+    logging::debug("Renderer created for {}x{} pixels, max path length {}", resolution.width, resolution.height, Buffers::maxPathLength);
 }
 
 void Renderer::createPixels()
@@ -185,8 +186,16 @@ void Renderer::calculateLightWeights()
     info.emitter_objects = DeviceArray<int>::fromHost(emitter_indices);
     info.emitter_objects.ensureDeviceAllocation();
 
-    // logging::debug("Total radiant power: {}", total_radiant_power);
-    // logging::debug("Emitter objects: {}", emitter_count);
+    logging::info("Scene: {} objects, {} of them emissive (total radiant power {:.3g}), environment map: {}",
+        N, emitter_count, total_radiant_power, has_environment_light ? "yes" : "no");
+    logging::debug("NEE strategy probabilities: environment map {:.2f}, uniform {:.2f}, by power {:.2f}",
+        info.p_nee_choose_env_map, info.p_nee_choose_uniform,
+        1.0f - info.p_nee_choose_env_map - info.p_nee_choose_uniform);
+
+    if (!has_emitters && !has_environment_light)
+    {
+        logging::warn("Scene has no light sources, every render will be black");
+    }
 
     // for (const auto e : m_emitter_sampler.entries.hostSpan())
     // {
@@ -253,6 +262,7 @@ void Renderer::render()
 
         if (m_needsToBeCleared)
         {
+            logging::trace("Resetting accumulation");
             m_renderTimes.reset();
             m_buffers.reset();
             m_needsToBeCleared = false;

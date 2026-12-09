@@ -17,7 +17,13 @@
 std::optional<EnvironmentMap> loadEnvironmentMap(const std::string &fileName)
 {
     try {
-        return EnvironmentMap::from_image(loadHDR(fileName));
+        auto environmentMap = EnvironmentMap::from_image(loadHDR(fileName));
+
+        const auto size = environmentMap.panorama_image.size;
+        logging::info("Loaded environment map {} ({}x{}, total intensity {:.3g})",
+            fileName, size.width, size.height, environmentMap.total_intensity);
+
+        return environmentMap;
     } catch (const std::runtime_error &e)
     {
         logging::warn("Failed to load environment map {}: {}. Using no environment map.", fileName, e.what());

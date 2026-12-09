@@ -1,4 +1,5 @@
 #include "Application.hpp"
+#include "Log.hpp"
 #include "Utils.hpp"
 #include "models/BBH.hpp"
 
@@ -66,6 +67,8 @@ void Application::updateBbhDepth(int newDepth)
         boxShown = boxCountOnDepth - 1;
     }
 
+    logging::debug("Showing BBH depth {} with {} boxes", bbhShowDepth, boxCountOnDepth);
+
     updateBoundingBoxMesh();
     updateTrisShownBox();
 }
@@ -84,6 +87,8 @@ void Application::updateTrisShownBox()
 
     glObjects.meshTrisBegin = box.tris_begin;
     glObjects.meshTrisEnd = box.tris_end;
+
+    logging::debug("Showing box {} at depth {}: triangles {} to {}", boxShown, bbhShowDepth, box.tris_begin, box.tris_end);
 }
 
 void Application::handleCameraControl()

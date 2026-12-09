@@ -1,10 +1,12 @@
 #include "device/DeviceMemory.hpp"
 
+#include "LogCore.hpp"
 #include "device/DevUtils.hpp"
 
 #include <cuda_runtime.h>
 
 #include <stdexcept>
+#include <string>
 
 DeviceMemoryManager::DeviceMemoryManager()
     : m_devicePtr{nullptr}
@@ -35,7 +37,18 @@ void DeviceMemoryManager::allocate(size_t bytes)
 {
     free();
 
-    cudaMalloc(&m_devicePtr, bytes);
+    const auto status = cudaMalloc(&m_devicePtr, bytes);
+
+    if (status != cudaSuccess)
+    {
+        logging::write(logging::Level::Error,
+            "Failed to allocate " + std::to_string(bytes) + " bytes of device memory: " + cudaGetErrorString(status));
+    }
+    else if (logging::enabled(logging::Level::Trace))
+    {
+        logging::write(logging::Level::Trace, "Allocated " + std::to_string(bytes) + " bytes of device memory");
+    }
+
     CUDA_ERROR_CHECK();
 }
 

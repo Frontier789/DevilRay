@@ -1,5 +1,6 @@
 #include "models/Mesh.hpp"
 
+#include "Log.hpp"
 #include "Utils.hpp"
 
 #include <array>
@@ -285,10 +286,13 @@ Mesh loadMesh(const std::string &fileName) {
         throw std::runtime_error("File " + fileName + " does not exist");
     }
 
+    Timer timer;
     Mesh mesh = parseObj(readWholeFile(fileName));
 
     addPlaceholderNormalIfMissing(mesh);
     validateVertexIndices(mesh);
+
+    logging::debug("Parsed {} in {:.1f} ms", fileName, timer.elapsedSeconds() * 1000);
 
     return mesh;
 }

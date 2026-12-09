@@ -36,6 +36,7 @@ Image4f loadHDR(const std::string &file_name)
     Size2i size;
     int components = 0;
 
+    Timer timer;
     const auto data = stbi_loadf(file_name.c_str(), &size.width, &size.height, &components, STBI_rgb_alpha);
 
     if (!data)
@@ -54,6 +55,9 @@ Image4f loadHDR(const std::string &file_name)
         const auto offset = static_cast<size_t>(row) * row_pixels;
         std::memcpy(destination + offset, source + offset, row_pixels * sizeof(Vec4));
     });
+
+    logging::debug("Loaded {} ({}x{}, {} channels) in {:.1f} ms",
+        file_name, size.width, size.height, components, timer.elapsedSeconds() * 1000);
     stbi_image_free(data);
 
     return img;
