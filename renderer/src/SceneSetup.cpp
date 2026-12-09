@@ -1,5 +1,6 @@
 #include "Application.hpp"
 #include "Image.hpp"
+#include "Log.hpp"
 #include "Utils.hpp"
 #include "tracing/EnvironmentMap.hpp"
 #include "tracing/Material.hpp"
@@ -7,7 +8,6 @@
 #include "tracing/Scene.hpp"
 #include "tracing/TriangleMesh.hpp"
 
-#include <iostream>
 #include <optional>
 #include <random>
 #include <stdexcept>
@@ -20,8 +20,7 @@ std::optional<EnvironmentMap> loadEnvironmentMap(const std::string &fileName)
         return EnvironmentMap::from_image(loadHDR(fileName));
     } catch (const std::runtime_error &e)
     {
-        std::cout << "Failed to load " << fileName << ": " << e.what() << std::endl;
-        std::cout << "Using no environment map" << std::endl;
+        logging::warn("Failed to load environment map {}: {}. Using no environment map.", fileName, e.what());
         return std::nullopt;
     }
 }

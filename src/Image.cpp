@@ -1,5 +1,6 @@
 #include "Image.hpp"
 
+#include "Log.hpp"
 #include "Utils.hpp"
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -13,7 +14,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -27,7 +27,7 @@ void savePNG(
 
     if (result == 0)
     {
-        std::cout << "WARN: Failed to save " << file_name << ": " << stbi_failure_reason() << std::endl;
+        logging::warn("Failed to save {}: {}", file_name, stbi_failure_reason());
     }
 }
 

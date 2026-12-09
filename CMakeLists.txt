@@ -62,6 +62,7 @@ add_library(${PROJECT_NAME}
             src/Utils.cpp
             src/EnvironmentMap.cpp
             src/Image.cpp
+            src/Log.cpp
             src/ImageMetadata.cpp
             src/Renderer.cpp
             src/RunningAverage.cpp

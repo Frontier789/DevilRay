@@ -32,7 +32,7 @@ __global__ void accumulateSampleCount(Vec4 *colors, int path_count)
 
 //     savePNG("dead_paths/dead_at_depth_" + std::to_string(it) + "_" + std::to_string(depth) + ".png", pixels, resolution);
 
-//     std::cout << "At " << depth << " alive: " << static_cast<int>(aliveRatio*1000)/10.0f << "%" << std::endl;
+//     logging::write(logging::Level::Debug, "At " + std::to_string(depth) + " alive: " + std::to_string(aliveRatio * 100) + "%");
 // }
 
 inline HD uint32_t encodeOutputChannel(float linear, OutputLinearity linearity)

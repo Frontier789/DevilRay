@@ -1,6 +1,7 @@
+#include "Log.hpp"
+
 #include <GL/glew.h>
 
-#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -21,7 +22,7 @@ GLuint compileShader(const char *source, GLenum type)
         glGetShaderInfoLog(shader, infoLogLength, nullptr, infoLogArr.data());
         std::string infoLog = infoLogArr.data();
 
-        std::cerr << "Failed to compile shader:\n" << infoLog << std::endl;
+        logging::error("Failed to compile shader:\n{}", infoLog);
 
         throw std::runtime_error("Failed to compile shader");
     }
@@ -50,7 +51,7 @@ GLuint createShaderProgram(const char* vertexSource, const char* fragmentSource)
         glGetProgramInfoLog(program, infoLogLength, nullptr, infoLogArr.data());
         std::string infoLog = infoLogArr.data();
 
-        std::cerr << "Failed to link shader:\n" << infoLog << std::endl;
+        logging::error("Failed to link shader:\n{}", infoLog);
 
         throw std::runtime_error("Failed to link shader");
     }

@@ -185,12 +185,12 @@ void Renderer::calculateLightWeights()
     info.emitter_objects = DeviceArray<int>::fromHost(emitter_indices);
     info.emitter_objects.ensureDeviceAllocation();
 
-    // std::cout << "Total radiant power: " << total_radiant_power << std::endl;
-    // std::cout << "Emitter objects: " << emitter_count << std::endl;
+    // logging::debug("Total radiant power: {}", total_radiant_power);
+    // logging::debug("Emitter objects: {}", emitter_count);
 
     // for (const auto e : m_emitter_sampler.entries.hostSpan())
     // {
-    //     std::cout << "  A=" << e.A << ", B=" << e.B << " p_A=" << e.p_A << " pdf_A=" << e.pdf_A << " pdf_B=" << e.pdf_B << std::endl;
+    //     logging::debug("  A={}, B={} p_A={} pdf_A={} pdf_B={}", e.A, e.B, e.p_A, e.pdf_A, e.pdf_B);
     // }
 }
 

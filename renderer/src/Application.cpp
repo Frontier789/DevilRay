@@ -1,5 +1,6 @@
 #include "Application.hpp"
 
+#include "Log.hpp"
 #include "Renderer.hpp"
 #include "Shaders.hpp"
 #include "Utils.hpp"
@@ -18,17 +19,15 @@
 
 #include <atomic>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <future>
-#include <iostream>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
 void glfwErrorCallback(int error, const char* description) {
-    std::cerr << "GLFW Error " << error << ": " << description << std::endl;
+    logging::error("GLFW error {}: {}", error, description);
 }
 
 void GLAPIENTRY
@@ -45,9 +44,8 @@ oglErrorCallback(GLenum source,
         return;
     }
 
-    fprintf( stderr, "GL CALLBACK: %s type = 0x%x, severity = 0x%x, message = %s\n",
-           ( type == GL_DEBUG_TYPE_ERROR ? "** GL ERROR **" : "" ),
-            type, severity, message );
+    const auto level = type == GL_DEBUG_TYPE_ERROR ? logging::Level::Error : logging::Level::Warn;
+    logging::log(level, "OpenGL: {} (type 0x{:x}, severity 0x{:x})", message, type, severity);
 }
 
 void initOGLDebug()
@@ -65,11 +63,11 @@ void setGLVersion()
 
 void initGLFW()
 {
-    std::cout << "TRACE: initGLFW" << std::endl;
+    logging::trace("initGLFW");
 
     glfwSetErrorCallback(glfwErrorCallback);
     if (!glfwInit()) {
-        std::cerr << "Failed to initialize GLFW!" << std::endl;
+        logging::error("Failed to initialize GLFW");
         std::exit(1);
     }
 
@@ -80,7 +78,7 @@ void initGLEW(GLFWwindow *window)
 {
     glewExperimental = GL_TRUE;
     if (glewInit() != GLEW_OK) {
-        std::cerr << "Failed to initialize GLEW!" << std::endl;
+        logging::error("Failed to initialize GLEW");
         glfwDestroyWindow(window);
         glfwTerminate();
         std::exit(1);
@@ -100,11 +98,11 @@ void initIMGUI(GLFWwindow *window)
 
 void Application::createWindow()
 {
-    std::cout << "TRACE: createWindow" << std::endl;
+    logging::trace("createWindow");
 
     window = glfwCreateWindow(resolution.width, resolution.height, "DevilRay", nullptr, nullptr);
     if (!window) {
-        std::cerr << "Failed to create GLFW window!" << std::endl;
+        logging::error("Failed to create GLFW window");
         glfwTerminate();
         std::exit(1);
     }
@@ -115,7 +113,7 @@ void Application::createWindow()
     initIMGUI(window);
     initOGLDebug();
 
-    std::cout << "OpenGL Version: " << glGetString(GL_VERSION) << std::endl;
+    logging::info("OpenGL {}", reinterpret_cast<const char *>(glGetString(GL_VERSION)));
 }
 
 TriangleMesh loadMeshAndPrint(const std::string &file)
@@ -123,16 +121,15 @@ TriangleMesh loadMeshAndPrint(const std::string &file)
     auto mesh = loadMesh(file);
     normalizeMeshSize(mesh);
 
-    std::cout << "Mesh '" << mesh.name << "' has " << mesh.points.size() << " points" << std::endl;
-    std::cout << "Mesh '" << mesh.name << "' has " << mesh.normals.size() << " normals" << std::endl;
-    std::cout << "Mesh '" << mesh.name << "' has " << mesh.triangles.size() << " tris" << std::endl;
+    logging::info("Loaded mesh '{}' from {}: {} points, {} normals, {} triangles",
+        mesh.name, file, mesh.points.size(), mesh.normals.size(), mesh.triangles.size());
 
     return convertMeshToTris(mesh);
 }
 
 void Application::loadMeshes()
 {
-    std::cout << "TRACE: loadMeshes" << std::endl;
+    logging::trace("loadMeshes");
 
     auto suzanne = loadMeshAndPrint("models/bunny.obj");
     auto cube = loadMeshAndPrint("models/cube.obj");
@@ -168,9 +165,8 @@ void Application::loadMeshes()
         }
     }
 
-    std::cout << "Created mesh '" << mesh.name << "' with " << mesh.points.size() << " points" << std::endl;
-    std::cout << "Created mesh '" << mesh.name << "' with " << mesh.normals.size() << " normals" << std::endl;
-    std::cout << "Created mesh '" << mesh.name << "' with " << mesh.triangles.size() << " tris" << std::endl;
+    logging::info("Created mesh '{}': {} points, {} normals, {} triangles",
+        mesh.name, mesh.points.size(), mesh.normals.size(), mesh.triangles.size());
 
     auto lightPanel = convertMeshToTris(mesh);
 
@@ -194,7 +190,7 @@ GLuint createTexture(Size2i resolution)
 
 void Application::createOpenGLObjects()
 {
-    std::cout << "TRACE: createOpenGLObjects" << std::endl;
+    logging::trace("createOpenGLObjects");
 
     glObjects.shader = createShaderProgram(fullScreenQuadVertexShader, fullScreenQuadFragmentShader);
     glObjects.texture = createTexture(resolution / render_scale);
@@ -226,7 +222,7 @@ Camera createCamera(
 
 void Application::initCameraController()
 {
-    std::cout << "TRACE: initCameraController" << std::endl;
+    logging::trace("initCameraController");
 
     cameraController = CameraController{
         .camera = createCamera(resolution / render_scale, Vec3{}, renderOptions.focal_length_mm, physical_pixel_size),
@@ -239,7 +235,7 @@ void Application::initCameraController()
 
 void Application::initUiHandler()
 {
-    std::cout << "TRACE: initUiHandler" << std::endl;
+    logging::trace("initUiHandler");
 
     uiHandler.currentMouse = ImGui::GetMousePos();
     uiHandler.mouseDown = false;
@@ -247,7 +243,7 @@ void Application::initUiHandler()
 
 void Application::initRenderer(std::optional<EnvironmentMap> environmentMap)
 {
-    std::cout << "TRACE: initRenderer" << std::endl;
+    logging::trace("initRenderer");
 
     renderer = std::make_unique<Renderer>(resolution / render_scale);
 
@@ -264,11 +260,16 @@ void Application::initRenderer(std::optional<EnvironmentMap> environmentMap)
 Application::Application()
 {
     auto cudaReady = std::async(std::launch::async, []{
+        logging::setThreadName("cuda-init");
         printCudaDeviceInfo();
         createCudaContext();
     });
-    auto meshesReady = std::async(std::launch::async, [this]{ loadMeshes(); });
+    auto meshesReady = std::async(std::launch::async, [this]{
+        logging::setThreadName("meshes");
+        loadMeshes();
+    });
     auto environmentMapReady = std::async(std::launch::async, []{
+        logging::setThreadName("env-map");
         return loadEnvironmentMap("images/meadow_2_4k.hdr");
     });
 

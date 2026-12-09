@@ -1,5 +1,6 @@
 #include "CommandLine.hpp"
 #include "Image.hpp"
+#include "Log.hpp"
 #include "Utils.hpp"
 #include "tools.hpp"
 #include "tracing/DistributionSamplers.hpp"
@@ -11,7 +12,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
-#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -25,11 +25,11 @@ namespace
         const auto alias_table = generateAliasTable(luminance.hostView());
 
         const auto table_time = t.elapsedSeconds();
-        std::cout << "Built Alias Table in " << table_time*1000 << "ms" << std::endl;
+        logging::info("Built alias table in {:.1f} ms", table_time*1000);
 
         if (alias_table.empty())
         {
-            std::cerr << "Error: nothing to sample, every pixel of the image has zero luminance." << std::endl;
+            logging::error("Nothing to sample, every pixel of the image has zero luminance");
             std::exit(EXIT_FAILURE);
         }
 
@@ -44,7 +44,7 @@ namespace
             points.push_back(sample(alias_table_view, rng).pixel_coordinate);
         }
 
-        std::cout << "Sampled " << point_count << " in " << t.elapsedSeconds()*1000 << "ms" << std::endl;
+        logging::info("Sampled {} points in {:.1f} ms", point_count, t.elapsedSeconds()*1000);
 
         return points;
     }
@@ -279,9 +279,11 @@ namespace
 
 int main(int argc, char *argv[])
 {
+    logging::setThreadName("main");
+
     const auto options = parseCommandLineOrExit(argc, argv);
     
-    std::cout << "Loading " << options.image_path << std::endl;
+    logging::info("Loading {}", options.image_path);
     const auto image = loadHDR(options.image_path);
     auto luminance = intensity(image);
 
@@ -293,19 +295,19 @@ int main(int argc, char *argv[])
         const auto det = scale_up_to(set_frame(blur(details(scale_down(image,2))), 3, black), image.size);
         luminance = intensity(det);
 
-        std::cout << "Extracting details took " << t.elapsedSeconds()*1000 << "ms" << std::endl;
+        logging::info("Extracting details took {:.1f} ms", t.elapsedSeconds()*1000);
         savePNG(addSuffix(options.output_path, "_details"), image4f_to_u32(det), det.size);
     }
 
-    std::cout << "Sampling image" << std::endl;
+    logging::info("Sampling image");
     CpuRand rng;
     const auto seeds = sample_points_on_image(luminance, options.point_count, rng);
 
-    std::cout << "Building Voronoi" << std::endl;
+    logging::info("Building Voronoi diagram");
     const auto closest_id = build_voronoi(seeds, luminance.size);
     const auto region_stats = voronoi_stats(closest_id, image, static_cast<int>(seeds.size()));
 
-    std::cout << "Coloring Voronoi" << std::endl;
+    logging::info("Coloring Voronoi regions");
     auto img = voronoi_color(closest_id, region_stats);
 
     if (options.plot_points) {
@@ -314,6 +316,6 @@ int main(int argc, char *argv[])
         }
     }
 
-    std::cout << "Saving " << options.output_path << std::endl;
+    logging::info("Saving {}", options.output_path);
     savePNG(options.output_path, image4f_to_u32(img), img.size);
 }

@@ -1,5 +1,6 @@
 #include "tracing/TriangleMesh.hpp"
 
+#include "Log.hpp"
 #include "Utils.hpp"
 #include "device/Vector.hpp"
 #include "models/BBH.hpp"
@@ -7,7 +8,6 @@
 #include "tracing/DistributionSamplers.hpp"
 
 #include <cmath>
-#include <iostream>
 #include <utility>
 #include <vector>
 
@@ -42,10 +42,10 @@ TriangleMesh convertMeshToTris(Mesh &mesh, bool generateTriangleSampler)
     if (generateTriangleSampler) {
         triangle_sampler = generateAliasTable(triangleAreas);
 
-        std::cout << "Generated alias table for '" << mesh.name << "'" << std::endl;
+        logging::debug("Generated alias table for '{}'", mesh.name);
         // for (const auto e : std::span{triangle_sampler.entries.hostPtr(), triangle_sampler.entries.size()})
         // {
-        //     std::cout << "  A=" << e.A << ", B=" << e.B << " p_A=" << e.p_A << " pdf_A=" << e.pdf_A << " pdf_B=" << e.pdf_B << std::endl;
+        //     logging::debug("  A={}, B={} p_A={} pdf_A={} pdf_B={}", e.A, e.B, e.p_A, e.pdf_A, e.pdf_B);
         // }
     }
 

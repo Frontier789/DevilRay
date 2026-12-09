@@ -1,13 +1,13 @@
 #include "device/DevUtils.hpp"
 
+#include "LogCore.hpp"
 #include "device/Random.hpp"
 
 #include <cuda_runtime.h>
 #include <curand_kernel.h>
 
-#include <cstdio>
 #include <cstdlib>
-#include <iostream>
+#include <string>
 
 void cudaCheckLastError(const char *file, int line, bool abort)
 {
@@ -15,7 +15,8 @@ void cudaCheckLastError(const char *file, int line, bool abort)
 
     if (code != cudaSuccess)
     {
-        fprintf(stderr,"GPUassert: %s %s %d\n", cudaGetErrorString(code), file, line);
+        logging::write(logging::Level::Error,
+            std::string("CUDA error: ") + cudaGetErrorString(code) + " at " + file + ":" + std::to_string(line));
 
         if (abort) exit(code);
     }
@@ -34,7 +35,7 @@ void printCudaDeviceInfo() {
     cudaGetDeviceCount(&deviceCount);
 
     if (deviceCount == 0) {
-        std::cout << "No CUDA devices found." << std::endl;
+        logging::write(logging::Level::Warn, "No CUDA devices found");
         return;
     }
 
@@ -44,10 +45,10 @@ void printCudaDeviceInfo() {
     cudaDeviceProp deviceProp;
     cudaGetDeviceProperties(&deviceProp, device);
 
-    std::cout << "CUDA Device Info:" << std::endl;
-    std::cout << "Name: " << deviceProp.name << std::endl;
-    std::cout << "Multiprocessors: " << deviceProp.multiProcessorCount << std::endl;
-    std::cout << "Compute Capability: " << deviceProp.major << "." << deviceProp.minor << std::endl;
+    logging::write(logging::Level::Info,
+        std::string("CUDA device: ") + deviceProp.name
+        + ", " + std::to_string(deviceProp.multiProcessorCount) + " multiprocessors"
+        + ", compute capability " + std::to_string(deviceProp.major) + "." + std::to_string(deviceProp.minor));
 }
 
 void createCudaContext()

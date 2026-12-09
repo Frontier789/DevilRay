@@ -1,4 +1,5 @@
 #include "Application.hpp"
+#include "Log.hpp"
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -9,7 +10,6 @@
 #include <chrono>
 #include <cmath>
 #include <exception>
-#include <iostream>
 #include <string>
 
 template<typename DrawCallback>
@@ -60,6 +60,8 @@ void runEventLoop(Application &app, DrawCallback drawCallback)
 
 
 int main() {
+    logging::setThreadName("main");
+
     Application app;
 
     try {
@@ -72,7 +74,7 @@ int main() {
     }
     catch (const std::exception &e)
     {
-        std::cout << "Got exception: " << e.what() << std::endl;
+        logging::error("Unhandled exception: {}", e.what());
 
         return 1;
     }

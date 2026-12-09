@@ -1,12 +1,13 @@
 #include "ImageMetadata.hpp"
 
+#include "Log.hpp"
+
 #include <exiv2/error.hpp>
 #include <exiv2/exif.hpp>
 #include <exiv2/image.hpp>
 #include <exiv2/properties.hpp>
 #include <exiv2/xmp_exiv2.hpp>
 
-#include <iostream>
 #include <string>
 
 #if __has_include("GitVersion.hpp")
@@ -55,7 +56,7 @@ bool writeImageMetadata(const std::string &path, const ImageMetadata &meta)
     }
     catch (const Exiv2::Error &e)
     {
-        std::cout << "WARN: Failed to write metadata to " << path << ": " << e.what() << std::endl;
+        logging::warn("Failed to write metadata to {}: {}", path, e.what());
         return false;
     }
 }

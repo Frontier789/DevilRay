@@ -63,6 +63,7 @@ add_test_dr(test_device)
 add_test_dr(test_running_average)
 add_test_dr(test_image)
 add_test_dr(test_camera_controller)
+add_test_dr(test_log)
 
 add_test_dr(test_command_line)
 target_include_directories(test_command_line PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../sample_image/include)

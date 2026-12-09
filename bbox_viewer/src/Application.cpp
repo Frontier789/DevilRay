@@ -1,5 +1,6 @@
 #include "Application.hpp"
 
+#include "Log.hpp"
 #include "Shaders.hpp"
 #include "Utils.hpp"
 #include "models/BBH.hpp"
@@ -15,15 +16,13 @@
 
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
 #include <cstdlib>
-#include <iostream>
 #include <iterator>
 #include <string>
 #include <vector>
 
 void glfwErrorCallback(int error, const char* description) {
-    std::cerr << "GLFW Error " << error << ": " << description << std::endl;
+    logging::error("GLFW error {}: {}", error, description);
 }
 
 void GLAPIENTRY
@@ -41,9 +40,8 @@ oglErrorCallback(GLenum source,
         return;
     }
 
-    fprintf( stderr, "GL CALLBACK: %s type = 0x%x, severity = 0x%x, message = %s\n",
-           ( type == GL_DEBUG_TYPE_ERROR ? "** GL ERROR **" : "" ),
-            type, severity, message );
+    const auto level = type == GL_DEBUG_TYPE_ERROR ? logging::Level::Error : logging::Level::Warn;
+    logging::log(level, "OpenGL: {} (type 0x{:x}, severity 0x{:x})", message, type, severity);
 }
 
 void initOGLDebug()
@@ -62,11 +60,11 @@ void setGLVersion()
 
 void initGLFW()
 {
-    std::cout << "TRACE: initGLFW" << std::endl;
+    logging::trace("initGLFW");
 
     glfwSetErrorCallback(glfwErrorCallback);
     if (!glfwInit()) {
-        std::cerr << "Failed to initialize GLFW!" << std::endl;
+        logging::error("Failed to initialize GLFW");
         std::exit(1);
     }
 
@@ -77,7 +75,7 @@ void initGLEW(GLFWwindow *window)
 {
     glewExperimental = GL_TRUE;
     if (glewInit() != GLEW_OK) {
-        std::cerr << "Failed to initialize GLEW!" << std::endl;
+        logging::error("Failed to initialize GLEW");
         glfwDestroyWindow(window);
         glfwTerminate();
         std::exit(1);
@@ -97,11 +95,11 @@ void initIMGUI(GLFWwindow *window)
 
 void Application::createWindow()
 {
-    std::cout << "TRACE: createWindow" << std::endl;
+    logging::trace("createWindow");
 
     window = glfwCreateWindow(resolution.width, resolution.height, "DevilRay", nullptr, nullptr);
     if (!window) {
-        std::cerr << "Failed to create GLFW window!" << std::endl;
+        logging::error("Failed to create GLFW window");
         glfwTerminate();
         std::exit(1);
     }
@@ -112,21 +110,20 @@ void Application::createWindow()
     initIMGUI(window);
     initOGLDebug();
 
-    std::cout << "OpenGL Version: " << glGetString(GL_VERSION) << std::endl;
+    logging::info("OpenGL {}", reinterpret_cast<const char *>(glGetString(GL_VERSION)));
 }
 
 void Application::loadMesh()
 {
-    std::cout << "TRACE: loadMesh" << std::endl;
+    logging::trace("loadMesh");
 
     const std::string mesh_file = "models/bunny.obj";
 
     this->mesh = ::loadMesh(mesh_file);
 
     generateCoarseNormals(this->mesh);
-    std::cout << "Mesh '" << mesh.name << "' has " << mesh.points.size() << " points" << std::endl;
-    std::cout << "Mesh '" << mesh.name << "' has " << mesh.normals.size() << " normals" << std::endl;
-    std::cout << "Mesh '" << mesh.name << "' has " << mesh.triangles.size() << " tris" << std::endl;
+    logging::info("Loaded mesh '{}' from {}: {} points, {} normals, {} triangles",
+        mesh.name, mesh_file, mesh.points.size(), mesh.normals.size(), mesh.triangles.size());
 
     normalizeMeshSize(this->mesh);
 
@@ -200,7 +197,7 @@ void Application::updateBoundingBoxMesh()
 
 void Application::createOpenGLObjects()
 {
-    std::cout << "TRACE: createOpenGLObjects" << std::endl;
+    logging::trace("createOpenGLObjects");
 
     glObjects.meshShader = createShaderProgram(passthroughVertexShader, passthroughFragmentShader);
     glCreateBuffers(1, &glObjects.meshVbo);
@@ -326,7 +323,7 @@ Camera createCamera(
 
 void Application::initCameraController()
 {
-    std::cout << "TRACE: initCameraController" << std::endl;
+    logging::trace("initCameraController");
 
     constexpr float initialDistance = Application::initialDistance;
 
@@ -341,7 +338,7 @@ void Application::initCameraController()
 
 void Application::initUiHandler()
 {
-    std::cout << "TRACE: initUiHandler" << std::endl;
+    logging::trace("initUiHandler");
 
     uiHandler.currentMouse = ImGui::GetMousePos();
     uiHandler.mouseDown = false;

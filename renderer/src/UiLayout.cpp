@@ -1,4 +1,5 @@
 #include "Application.hpp"
+#include "Log.hpp"
 #include "Utils.hpp"
 
 #include <imgui.h>
@@ -7,7 +8,6 @@
 #include <cstdint>
 #include <ctime>
 #include <filesystem>
-#include <iostream>
 #include <string>
 
 std::string counterToString(uint64_t cntr)
@@ -72,7 +72,7 @@ void Application::handleUiEvents()
         std::strftime(timeString, 100, "%Y_%m_%d_%H_%M_%S.png", std::gmtime(&time));
         std::string timePng = timeString;
 
-        std::cout << "Saving to " << imageFolder / timePng << std::endl;
+        logging::info("Saving capture to {}", (imageFolder / timePng).string());
 
         renderer->saveImage(imageFolder / timePng);
     }

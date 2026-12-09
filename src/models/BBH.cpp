@@ -1,11 +1,11 @@
 #include "models/BBH.hpp"
 
+#include "Log.hpp"
 #include "Utils.hpp"
 #include "device/Vector.hpp"
 #include "models/Mesh.hpp"
 
 #include <algorithm>
-#include <iostream>
 #include <span>
 #include <utility>
 #include <vector>
@@ -107,7 +107,7 @@ namespace
 
 BBH generateSimpleBBH(Mesh &mesh)
 {
-    std::cout << "TRACE: generateSimpleBBH for '" << mesh.name << "'" << std::endl;
+    logging::trace("generateSimpleBBH for '{}'", mesh.name);
 
     std::vector<BBHNode> nodes;
 
